@@ -1,0 +1,27 @@
+{
+  "run_key": "germany-product-launch-section-29",
+  "problem_spec": {
+    "objective": "maximize 24-month risk-adjusted adoption of Product X in Germany",
+    "mode": "combined",
+    "domain": "product_launch",
+    "geography": ["Germany"],
+    "time_horizon": "this calendar year",
+    "constraints": ["budget <= 2M EUR"],
+    "decision_criteria": [
+      "risk-adjusted adoption",
+      "regulatory feasibility",
+      "competitive response"
+    ],
+    "evidence_requirements": [
+      "market size",
+      "competitor pricing",
+      "legal/regulatory constraints"
+    ],
+    "source_policy": "web_allowed",
+    "max_cost_usd": null,
+    "max_latency_seconds": null,
+    "requested_profile": "standard"
+  },
+  "query": "Our company is launching a new AI customer-support product. Should we launch Product X in Germany this year with a EUR 2M budget?",
+  "notes": "Seeded from AASE_Consolidated_Project_Documentation.md §29. Forbidden wording: any raw success-probability percentage."
+}

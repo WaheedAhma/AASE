@@ -1,0 +1,37 @@
+# Provider-neutral aliases. API keys come from the container environment.
+# Never commit real secrets. At least two model families are declared so
+# Standard-profile judge diversity (family A vs family B) is possible.
+
+model_list:
+  - model_name: aase-micro
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_API_KEY
+
+  - model_name: aase-standard
+    litellm_params:
+      model: openai/gpt-4o
+      api_key: os.environ/OPENAI_API_KEY
+
+  - model_name: aase-expert
+    litellm_params:
+      model: openai/gpt-4o
+      api_key: os.environ/OPENAI_API_KEY
+
+  - model_name: aase-judge-family-b
+    litellm_params:
+      model: anthropic/claude-3-5-sonnet-latest
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+litellm_settings:
+  drop_params: true
+  set_verbose: false
+  request_timeout: 60
+  num_retries: 2
+  fallbacks:
+    - aase-standard: ["aase-micro"]
+    - aase-expert: ["aase-standard", "aase-micro"]
+    - aase-judge-family-b: ["aase-standard"]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

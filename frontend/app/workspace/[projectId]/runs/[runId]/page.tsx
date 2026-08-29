@@ -1,0 +1,36 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { Shell } from "@/components/Shell";
+import { IcsNotice } from "@/components/IcsNotice";
+import { RunLiveStatus } from "@/components/RunLiveStatus";
+import { api, type Run } from "@/lib/api";
+
+export default function RunStatusPage() {
+  const params = useParams<{ projectId: string; runId: string }>();
+  const [run, setRun] = useState<Run | null>(null);
+
+  useEffect(() => {
+    void api.getRun(params.runId).then(setRun);
+  }, [params.runId]);
+
+  return (
+    <Shell>
+      <div className="mx-auto max-w-3xl space-y-6 px-6 py-12">
+        <Link href={`/workspace/${params.projectId}`} className="text-sm text-brass-400">
+          ← Back to workspace
+        </Link>
+        <h1 className="font-serif text-4xl text-paper">Working the question</h1>
+        <p className="text-paper/70">{run?.query}</p>
+        <IcsNotice />
+        <RunLiveStatus runId={params.runId} initial={run ?? undefined} />
+        <p className="text-xs text-paper/40">
+          Society, scenario, candidate arena, and the full launch report arrive in later phases. This
+          screen proves the live pipe: stage, state, spend, cancel.
+        </p>
+      </div>
+    </Shell>
+  );
+}
