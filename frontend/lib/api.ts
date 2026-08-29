@@ -45,6 +45,10 @@ export type EvidenceClaim = {
   claim?: string;
   status?: string;
   source_ids?: string[];
+  verifier?: string;
+  resolution_method?: string;
+  notes?: string;
+  confidence?: number;
 };
 
 export type EvidenceResponse = {

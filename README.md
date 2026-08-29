@@ -11,9 +11,9 @@ Society → Explore → Critic → Tournament → Verify → Replay → Synthesi
 
 ## Status
 
-**Phase 0–3 (this repository cut):** runnable monorepo through the trusted evidence pipeline **and** the agent society (AgentSpec factory, launch-specialist roster, typed messages, concurrent exploration with role-scoped context packs).
+**Phase 0–4 (this repository cut):** runnable monorepo through trusted evidence, the agent society, and the decision engine (distinct candidate families, critic gate, blind tournament, ClaimCheck ledger + Evidence view).
 
-Later phases add the tournament/claim ledger, simulation, and the Launch Report UI.
+Later phases add counterfactual replay/simulation and the Launch Report UI.
 
 ## Documentation
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { EvidenceResponse, EvidenceSource } from "@/lib/api";
+import type { EvidenceClaim, EvidenceResponse, EvidenceSource } from "@/lib/api";
 
 function classLabel(value: string): string {
   return value.replaceAll("_", " ");
@@ -24,7 +24,7 @@ function Freshness({ source }: { source: EvidenceSource }) {
 function SourceCard({ source, tone }: { source: EvidenceSource; tone: "trusted" | "held" }) {
   const border = tone === "trusted" ? "border-sage/30" : "border-clay/30";
   return (
-    <li className={`rounded-xl border ${border} bg-ink-900/60 p-4`}>
+    <li id={`source-${source.id}`} className={`rounded-xl border ${border} bg-ink-900/60 p-4`}>
       <p className="text-sm text-paper">{source.title || source.uri || "Untitled source"}</p>
       <p className="mt-1 text-xs uppercase tracking-[0.16em] text-sage">
         {classLabel(source.source_class)} · {source.trust_status}
@@ -55,6 +55,53 @@ function TrustedList({ sources }: { sources: EvidenceSource[] }) {
   );
 }
 
+function ClaimMeta({ claim }: { claim: EvidenceClaim }) {
+  const bits = [
+    claim.verifier,
+    claim.resolution_method,
+    claim.confidence === undefined ? undefined : `confidence ${claim.confidence}`,
+    claim.notes,
+  ].filter(Boolean);
+  if (bits.length === 0) {
+    return null;
+  }
+  return <p className="mt-1 text-xs text-paper/45">{bits.join(" · ")}</p>;
+}
+
+function SourceLinks({
+  claim,
+  sourcesById,
+}: {
+  claim: EvidenceClaim;
+  sourcesById: Map<string, EvidenceSource>;
+}) {
+  const ids = claim.source_ids || [];
+  if (ids.length === 0) {
+    return null;
+  }
+  return (
+    <p className="mt-2 text-xs text-sage">
+      {ids.map((id, index) => {
+        const source = sourcesById.get(id);
+        const label = source?.title || source?.uri || id;
+        const href = source?.uri || `#source-${id}`;
+        return (
+          <span key={id}>
+            {index > 0 ? " · " : ""}
+            <a
+              href={href}
+              className="underline decoration-sage/40 underline-offset-2"
+              data-testid={`claim-source-${id}`}
+            >
+              {label}
+            </a>
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
 export function EvidenceView({ data }: { data: EvidenceResponse }) {
   const trusted = data.sources.filter((row) => row.trust_status === "trusted");
   const held = data.sources.filter(
@@ -65,28 +112,34 @@ export function EvidenceView({ data }: { data: EvidenceResponse }) {
     (claim) => claim.status === "unknown" || claim.status === "contradicted",
   );
   const supported = claims.filter((claim) => claim.status === "supported");
+  const sourcesById = new Map(data.sources.map((row) => [row.id, row]));
 
   return (
     <div className="space-y-10" data-testid="evidence-view">
       <section>
         <h2 className="font-serif text-2xl text-paper">Trusted sources</h2>
         <p className="mt-2 text-sm text-paper/60">
-          Only sources that passed dedupe, injection, and secret scans. Claims are mapped here when
-          verification runs in a later phase.
+          Only sources that passed dedupe, injection, and secret scans. Supported claims link to
+          those sources.
         </p>
         <div className="mt-5">
           {supported.length > 0 ? (
             <ul className="mb-6 space-y-3">
               {supported.map((claim, index) => (
-                <li key={`${claim.claim}-${index}`} className="text-sm text-paper">
-                  {claim.claim}
+                <li
+                  key={`${claim.claim}-${index}`}
+                  className="text-sm text-paper"
+                  data-testid="supported-claim"
+                >
+                  <p>{claim.claim}</p>
+                  <ClaimMeta claim={claim} />
+                  <SourceLinks claim={claim} sourcesById={sourcesById} />
                 </li>
               ))}
             </ul>
           ) : (
             <p className="mb-6 text-sm text-paper/45" data-testid="claims-empty">
-              No verified claims yet. This view will attach each claim to a trusted source once
-              verification is in place.
+              No supported claims in this snapshot yet.
             </p>
           )}
           <TrustedList sources={trusted} />
@@ -103,17 +156,17 @@ export function EvidenceView({ data }: { data: EvidenceResponse }) {
         </p>
         {unknown.length === 0 && held.length === 0 ? (
           <p className="mt-4 text-sm text-paper/50">
-            Nothing is marked unknown, contradicted, or quarantined in this run. That is not a
-            success score — it only means claim checking has not run yet.
+            Nothing is marked unknown, contradicted, or quarantined in this run.
           </p>
         ) : (
           <div className="mt-4 space-y-4">
             {unknown.length > 0 ? (
               <ul className="space-y-2 text-sm text-paper">
                 {unknown.map((claim, index) => (
-                  <li key={`${claim.claim}-${index}`}>
+                  <li key={`${claim.claim}-${index}`} data-testid={`${claim.status}-claim`}>
                     <span className="uppercase tracking-[0.14em] text-clay">{claim.status}</span>{" "}
                     {claim.claim}
+                    <ClaimMeta claim={claim} />
                   </li>
                 ))}
               </ul>

@@ -450,6 +450,8 @@ Task:
 When done: run the full build and test suite, fix any errors, then commit and push to GitHub on branch sprint/4.4-claim-ledger-verification and open a PR.
 ```
 
+**Progress (Phase 4):** Sprints 4.1–4.4 are implemented together: 10–20 distinct candidate families (required product-launch set), critic gate with no silent pass and repair-or-remove, blind pairwise tournament with correlated-judge drop and verify/replay cutoffs, and a deterministic-first ClaimCheck ledger wired into Evidence. Replay simulation is still Phase 5.
+
 ---
 
 ## Phase 5 — Simulation & Counterfactual Replay
@@ -768,10 +770,10 @@ When done: run the full build and full test suite (including load/chaos/security
 | 3 | 3.2 Launch roster (first slice) | Not started | |
 | 3 | 3.3 Typed messaging & anti-sycophancy | Not started | |
 | 3 | 3.4 Full launch roster | Not started | |
-| 4 | 4.1 Candidate generation | Not started | |
-| 4 | 4.2 Critic gate | Not started | |
-| 4 | 4.3 Blind tournament | Not started | |
-| 4 | 4.4 Claim ledger & verification | Not started | |
+| 4 | 4.1 Candidate generation | Implemented in this cut | Distinct families + candidates + simhash |
+| 4 | 4.2 Critic gate | Implemented in this cut | Rubric, repair-or-remove, agent_events |
+| 4 | 4.3 Blind tournament | Implemented in this cut | Pairwise votes, cutoffs, correlation |
+| 4 | 4.4 Claim ledger & verification | Implemented in this cut | ClaimCheck + Evidence wiring |
 | 5 | 5.1 WorldState & branches | Not started | |
 | 5 | 5.2 Counterfactual replay | Not started | |
 | 5 | 5.3 Ranking & ICS | Not started | |

@@ -1,4 +1,4 @@
-"""GET /v1/runs/{id}/evidence — trusted sources plus empty claims until Phase 4."""
+"""GET /v1/runs/{id}/evidence — trusted sources plus ClaimCheck payloads."""
 
 from __future__ import annotations
 

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app import db as dbmod
 from app.models import Run
 from app.schemas.contracts import ProblemSpec
+from app.services.decision import run_exploring_decision, run_verifying_decision
 from app.services.events import emit
 from app.services.leases import acquire_lease, release_lease
 from app.services.lifecycle import StaleRunVersion, apply_transition
@@ -117,7 +118,9 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
                 continue
             if current == RunState.EXPLORING:
                 try:
+                    spec = _spec_for(run)
                     run_exploring(db, run)
+                    run_exploring_decision(db, run, spec)
                     db.commit()
                 except Exception as exc:
                     db.rollback()
@@ -139,6 +142,24 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
                 except StaleRunVersion:
                     db.rollback()
                 continue
+            if current == RunState.VERIFYING:
+                try:
+                    run_verifying_decision(db, run)
+                    db.commit()
+                except Exception as exc:
+                    db.rollback()
+                    run = db.get(Run, run_id)
+                    if run is None:
+                        return
+                    emit(db, run, "verify_failed", {"error": type(exc).__name__})
+                    apply_transition(db, run, RunState.FAILED, stage="failed")
+                    db.commit()
+                    break
+                run = db.get(Run, run_id)
+                if run is None:
+                    return
+                if RunState(run.state) != RunState.VERIFYING:
+                    continue
             nxt = next_main_state(current)
             if nxt is None:
                 break
