@@ -11,7 +11,7 @@ describe("IcsNotice", () => {
   it("explains ICS is not a real-world probability", () => {
     render(<IcsNotice />);
     expect(screen.getByText(/Internal Consistency Score/i)).toBeInTheDocument();
-    expect(screen.getByText(/never a real-world/i)).toBeInTheDocument();
+    expect(screen.getByText(/not a real-world probability/i)).toBeInTheDocument();
   });
 });
 

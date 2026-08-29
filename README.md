@@ -11,9 +11,9 @@ Society → Explore → Critic → Tournament → Verify → Replay → Synthesi
 
 ## Status
 
-**Phase 0–4 (this repository cut):** runnable monorepo through trusted evidence, the agent society, and the decision engine (distinct candidate families, critic gate, blind tournament, ClaimCheck ledger + Evidence view).
+**Phase 0–5 (this repository cut):** runnable monorepo through trusted evidence, the agent society, the decision engine, and counterfactual replay (WorldState branches, repair-or-promote, Internal Consistency Score).
 
-Later phases add counterfactual replay/simulation and the Launch Report UI.
+Later phases add the full Launch Report UI and remaining product UX.
 
 ## Documentation
 

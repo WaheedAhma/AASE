@@ -58,6 +58,46 @@ export type EvidenceResponse = {
   claims: EvidenceClaim[];
 };
 
+export type ConsistencyBreakdown = {
+  evidence_coverage: number;
+  judge_agreement: number;
+  branch_stability: number;
+  verification_pass_rate: number;
+  composite?: number | null;
+  explainer: string;
+};
+
+export type BranchShock = {
+  variable: string;
+  before?: number | boolean;
+  after?: number | boolean;
+  description: string;
+  sampled?: boolean;
+};
+
+export type BranchCard = {
+  id: string;
+  name: string;
+  world_state: Record<string, unknown> & {
+    demand_index?: number;
+    cost_index?: number;
+  };
+  shocks: BranchShock[];
+  events: { id: string; event_type: string; payload: Record<string, unknown> }[];
+  outcome: {
+    impact: number | null;
+    feasibility: number | null;
+    risk: number | null;
+    stability: number | null;
+  };
+};
+
+export type BranchesResponse = {
+  run_id: string;
+  branches: BranchCard[];
+  internal_consistency: ConsistencyBreakdown;
+};
+
 export type RunEvent = {
   run_id: string;
   state: string;
@@ -103,6 +143,7 @@ export const api = {
       body: JSON.stringify({ reason: "user_cancelled" }),
     }),
   getEvidence: (runId: string) => request<EvidenceResponse>(`/v1/runs/${runId}/evidence`),
+  getBranches: (runId: string) => request<BranchesResponse>(`/v1/runs/${runId}/branches`),
   uploadSource: async (projectId: string, file: File, sourceClass: string) => {
     const body = new FormData();
     body.append("file", file);

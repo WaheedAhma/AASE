@@ -73,6 +73,11 @@ def _repair(candidate: Candidate) -> None:
     candidate.status = "repaired"
 
 
+def repair_candidate(candidate: Candidate) -> None:
+    """Public repair pass used by critic gate and counterfactual replay."""
+    _repair(candidate)
+
+
 def run_critic_gate(
     db: Session,
     run: Run,

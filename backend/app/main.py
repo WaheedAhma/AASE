@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import evidence, health, projects, runs, sources
+from app.api import branches, evidence, health, projects, runs, sources
 from app.config import settings
 from app.db import SessionLocal, init_db
 from app.services.retention import purge_unsaved_projects
@@ -56,6 +56,7 @@ app.include_router(projects.router)
 app.include_router(runs.router)
 app.include_router(sources.router)
 app.include_router(evidence.router)
+app.include_router(branches.router)
 
 
 @app.get("/")

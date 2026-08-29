@@ -17,6 +17,7 @@ from app.services.leases import acquire_lease, release_lease
 from app.services.lifecycle import StaleRunVersion, apply_transition
 from app.services.research.stage import run_research_stage
 from app.services.retrieval import index_trusted_chunks
+from app.services.simulation import persist_scores, run_replay
 from app.services.society.runtime import run_exploring, run_forming_society
 from app.services.state_machine import TERMINAL, RunState, next_main_state
 from app.services.trust_gate import run_trust_gate
@@ -160,6 +161,36 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
                     return
                 if RunState(run.state) != RunState.VERIFYING:
                     continue
+            if current == RunState.REPLAYING:
+                try:
+                    spec = _spec_for(run)
+                    result = run_replay(db, run)
+                    persist_scores(db, run, spec)
+                    db.commit()
+                except Exception as exc:
+                    db.rollback()
+                    run = db.get(Run, run_id)
+                    if run is None:
+                        return
+                    emit(db, run, "replay_failed", {"error": type(exc).__name__})
+                    apply_transition(db, run, RunState.FAILED, stage="failed")
+                    db.commit()
+                    break
+                run = db.get(Run, run_id)
+                if run is None:
+                    return
+                if RunState(run.state) != RunState.REPLAYING:
+                    continue
+                target = (
+                    RunState.SYNTHESIZING if result.get("stable") else RunState.DEGRADED_COMPLETE
+                )
+                stage = "synthesizing" if target == RunState.SYNTHESIZING else "degraded_complete"
+                try:
+                    apply_transition(db, run, target, stage=stage)
+                    db.commit()
+                except StaleRunVersion:
+                    db.rollback()
+                continue
             nxt = next_main_state(current)
             if nxt is None:
                 break

@@ -32,9 +32,14 @@ export default function RunStatusPage() {
         >
           Open evidence view
         </Link>
+        <Link
+          href={`/workspace/${params.projectId}/runs/${params.runId}/scenario`}
+          className="ml-3 inline-flex rounded-full border border-sage/40 px-4 py-2 text-sm text-sage hover:bg-sage/10"
+        >
+          Open scenario view
+        </Link>
         <p className="text-xs text-paper/40">
-          Society, scenario, candidate arena, and the full launch report arrive in later phases. This
-          screen proves the live pipe: stage, state, spend, cancel.
+          Society, candidate arena, and the full launch report arrive in later phases.
         </p>
       </div>
     </Shell>

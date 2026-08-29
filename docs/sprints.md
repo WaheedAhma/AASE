@@ -523,6 +523,8 @@ Task:
 When done: run the full build and test suite, fix any errors, then commit and push to GitHub on branch sprint/5.3-ranking-ics and open a PR.
 ```
 
+**Progress (Phase 5):** Sprints 5.1–5.3 are implemented together: typed WorldState with Base/Optimistic/Adverse explicit shocks, counterfactual replay in REPLAYING (repair-or-promote, SYNTHESIZING vs DEGRADED_COMPLETE), S(c) and ICS with the required explainer, calibration_cases schema + ingest script, and Scenario view wired to GET /v1/runs/{id}/branches.
+
 ---
 
 ## Phase 6 — Product UX
@@ -774,9 +776,9 @@ When done: run the full build and full test suite (including load/chaos/security
 | 4 | 4.2 Critic gate | Implemented in this cut | Rubric, repair-or-remove, agent_events |
 | 4 | 4.3 Blind tournament | Implemented in this cut | Pairwise votes, cutoffs, correlation |
 | 4 | 4.4 Claim ledger & verification | Implemented in this cut | ClaimCheck + Evidence wiring |
-| 5 | 5.1 WorldState & branches | Not started | |
-| 5 | 5.2 Counterfactual replay | Not started | |
-| 5 | 5.3 Ranking & ICS | Not started | |
+| 5 | 5.1 WorldState & branches | Implemented in this cut | Base/Optimistic/Adverse + GET /branches |
+| 5 | 5.2 Counterfactual replay | Implemented in this cut | REPLAYING loop, promote second-best |
+| 5 | 5.3 Ranking & ICS | Implemented in this cut | S(c), ICS explainer, calibration schema |
 | 6 | 6.1 Live run & Society view | Not started | |
 | 6 | 6.2 Scenario view & Candidate arena | Not started | |
 | 6 | 6.3 Evidence explorer | Not started | |

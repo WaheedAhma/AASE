@@ -125,14 +125,39 @@ class ClaimCheck(BaseModel):
     resolution_method: Literal["single_verifier", "expert_tiebreak", "unresolved"]
 
 
+ICS_EXPLAINER = "This measures agreement/coverage inside this run, not a real-world probability."
+
+
 class ConsistencyBreakdown(BaseModel):
     evidence_coverage: float
     judge_agreement: float
     branch_stability: float
     verification_pass_rate: float
-    explainer: str = (
-        "This measures agreement/coverage inside this run, not a real-world probability."
-    )
+    composite: float | None = None
+    explainer: str = ICS_EXPLAINER
+
+
+class Shock(BaseModel):
+    """Explicit WorldState delta — not a prose 'imagine another future' prompt."""
+
+    variable: str
+    before: float | int | bool
+    after: float | int | bool
+    description: str
+    sampled: bool = False
+
+
+class WorldState(BaseModel):
+    """Typed variables defining a simulation branch. Master doc §32 / §12.1."""
+
+    demand_index: float = 1.0
+    cost_index: float = 1.0
+    adoption_rate: float = 1.0
+    regulator_delay_days: int = 0
+    competitor_enters_early: bool = False
+    critical_dependency_failed: bool = False
+    supply_constrained: bool = False
+    shocks: list[Shock] = Field(default_factory=list)
 
 
 class ScenarioOutcome(BaseModel):

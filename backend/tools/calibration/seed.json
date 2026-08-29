@@ -1,0 +1,18 @@
+[
+  {"case_key": "cal-01", "domain": "product_launch", "problem_summary": "Past DE SaaS launch under 2M EUR.", "known_outcome": "staged launch beat full launch", "source": "synthetic"},
+  {"case_key": "cal-02", "domain": "product_launch", "problem_summary": "US hardware accessory launch.", "known_outcome": "delay-and-learn avoided a recall", "source": "synthetic"},
+  {"case_key": "cal-03", "domain": "product_launch", "problem_summary": "UK fintech card launch.", "known_outcome": "partnership outperformed direct GTM", "source": "historical"},
+  {"case_key": "cal-04", "domain": "product_launch", "problem_summary": "JP consumer app launch.", "known_outcome": "do-not-launch was correct", "source": "synthetic"},
+  {"case_key": "cal-05", "domain": "product_launch", "problem_summary": "FR B2B analytics launch.", "known_outcome": "controlled beta then GA", "source": "synthetic"},
+  {"case_key": "cal-06", "domain": "ops", "problem_summary": "Warehouse automation vendor pick.", "known_outcome": "second-best vendor after shock", "source": "synthetic"},
+  {"case_key": "cal-07", "domain": "product_launch", "problem_summary": "LATAM payments launch.", "known_outcome": "price-change family won", "source": "synthetic"},
+  {"case_key": "cal-08", "domain": "product_launch", "problem_summary": "Nordic climate-tech launch.", "known_outcome": "regulator delay killed launch-now", "source": "historical"},
+  {"case_key": "cal-09", "domain": "product_launch", "problem_summary": "IN edtech launch.", "known_outcome": "channel partner family won", "source": "synthetic"},
+  {"case_key": "cal-10", "domain": "product_launch", "problem_summary": "CA health-adjacent SaaS.", "known_outcome": "wait-for-regulator was correct", "source": "synthetic"},
+  {"case_key": "cal-11", "domain": "product_launch", "problem_summary": "AU mining-software launch.", "known_outcome": "enterprise-only beat PLG", "source": "synthetic"},
+  {"case_key": "cal-12", "domain": "product_launch", "problem_summary": "NL logistics SaaS launch.", "known_outcome": "cost shock favored hybrid beta", "source": "synthetic"},
+  {"case_key": "cal-13", "domain": "product_launch", "problem_summary": "SG regional HQ launch.", "known_outcome": "competitor-early favored delay", "source": "synthetic"},
+  {"case_key": "cal-14", "domain": "product_launch", "problem_summary": "ES tourism-tech launch.", "known_outcome": "supply constraint favored staged", "source": "synthetic"},
+  {"case_key": "cal-15", "domain": "product_launch", "problem_summary": "BR marketplace launch.", "known_outcome": "adoption-slow shock favored partnership", "source": "synthetic"},
+  {"case_key": "cal-16", "domain": "product_launch", "problem_summary": "KR gaming-adjacent launch.", "known_outcome": "dependency-fail favored do-not-launch", "source": "synthetic"}
+]

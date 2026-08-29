@@ -359,6 +359,21 @@ class OutcomeReportRow(Base):
     run: Mapped[Run] = relationship(back_populates="outcomes")
 
 
+class CalibrationCase(Base):
+    """Synthetic/historical backtest seed for ICS calibration. Master doc §13.3."""
+
+    __tablename__ = "calibration_cases"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    case_key: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
+    domain: Mapped[str] = mapped_column(String(64), nullable=False)
+    problem_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    known_outcome: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String(32), default="synthetic")
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class FollowUp(Base):
     __tablename__ = "follow_ups"
 
