@@ -1,0 +1,151 @@
+"""Stage 4 Research — public web + project sources into raw_candidate_evidence."""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models import RawCandidateEvidence, Run
+from app.schemas.contracts import ProblemSpec
+from app.services.events import emit
+from app.services.research.extract import ExtractTool
+from app.services.research.fetch import FetchError, FetchTool
+from app.services.research.robots import robots_allowed
+from app.services.research.search import SearchTool
+from app.services.research.ssrf import UnsafeUrl
+
+
+def _fingerprint(text: str) -> str:
+    canonical = " ".join(text.lower().split())
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _persist_candidate(
+    db: Session,
+    *,
+    project_id: str,
+    run_id: str,
+    uri: str | None,
+    source_class: str,
+    mime: str | None,
+    title: str | None,
+    text: str,
+    provenance: dict[str, Any],
+    http_status: int | None,
+    robots_ok: bool,
+) -> RawCandidateEvidence:
+    row = RawCandidateEvidence(
+        project_id=project_id,
+        run_id=run_id,
+        uri=uri,
+        source_class=source_class,
+        mime=mime,
+        title=title,
+        text=text,
+        provenance=provenance,
+        http_status=http_status,
+        robots_allowed=robots_ok,
+        fingerprint_sha256=_fingerprint(text),
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def _attach_project_sources(db: Session, run: Run) -> int:
+    existing = (
+        db.query(RawCandidateEvidence)
+        .filter(
+            RawCandidateEvidence.project_id == run.project_id,
+            RawCandidateEvidence.run_id.is_(None),
+        )
+        .all()
+    )
+    copied = 0
+    for row in existing:
+        clone = RawCandidateEvidence(
+            project_id=run.project_id,
+            run_id=run.id,
+            uri=row.uri,
+            source_class=row.source_class,
+            mime=row.mime,
+            title=row.title,
+            text=row.text,
+            provenance=dict(row.provenance or {}),
+            http_status=row.http_status,
+            robots_allowed=row.robots_allowed,
+            fingerprint_sha256=row.fingerprint_sha256,
+        )
+        db.add(clone)
+        copied += 1
+    db.flush()
+    return copied
+
+
+def run_research_stage(
+    db: Session,
+    run: Run,
+    spec: ProblemSpec,
+    *,
+    search: SearchTool | None = None,
+    fetch: FetchTool | None = None,
+    extract: ExtractTool | None = None,
+) -> dict[str, Any]:
+    search = search or SearchTool()
+    fetch = fetch or FetchTool()
+    extract = extract or ExtractTool()
+    limitations: list[str] = []
+    stored = 0
+
+    include_project = spec.include_project_sources
+    if include_project:
+        stored += _attach_project_sources(db, run)
+
+    web_ok = spec.source_policy in {"web_allowed", "web_required"}
+    if web_ok and not settings.aase_live_research:
+        limitations.append("web_search_disabled")
+    elif web_ok:
+        try:
+            hits = search.search(spec.objective)
+        except Exception:
+            hits = []
+            limitations.append("web_search_unavailable")
+        if not hits:
+            limitations.append("web_search_unavailable")
+        for hit in hits:
+            try:
+                if not robots_allowed(hit.url, fetch.fetch_bytes):
+                    limitations.append(f"robots_disallow:{hit.url}")
+                    continue
+                result = fetch.fetch(hit.url)
+                html = result.body.decode("utf-8", errors="replace")
+                text, meta = extract.extract(html, url=str(result.url))
+                if not text.strip():
+                    continue
+                _persist_candidate(
+                    db,
+                    project_id=run.project_id,
+                    run_id=run.id,
+                    uri=str(result.url),
+                    source_class="unknown_web",
+                    mime=result.content_type,
+                    title=str(meta.get("title") or hit.title),
+                    text=text,
+                    provenance=dict(meta.get("provenance") or {}) | {"snippet": hit.snippet},
+                    http_status=result.status_code,
+                    robots_ok=True,
+                )
+                stored += 1
+            except (UnsafeUrl, FetchError) as exc:
+                limitations.append(str(exc))
+                continue
+
+    if spec.source_policy == "web_required" and stored == 0:
+        limitations.append("web_required_but_no_evidence")
+
+    extra = {"stored_candidates": stored, "limitations": limitations}
+    emit(db, run, "research", extra)
+    return extra

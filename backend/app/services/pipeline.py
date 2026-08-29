@@ -1,21 +1,53 @@
-"""Stub pipeline so runs progress through the state machine (Phase 1 skeleton)."""
+"""Run worker: real research/trust-gate/evidence while state is RESEARCHING."""
 
 from __future__ import annotations
 
 import threading
 import time
+from typing import Any, cast
 
-from app.db import SessionLocal
+from sqlalchemy.orm import Session
+
+from app import db as dbmod
 from app.models import Run
+from app.schemas.contracts import ProblemSpec
+from app.services.events import emit
 from app.services.leases import acquire_lease, release_lease
 from app.services.lifecycle import StaleRunVersion, apply_transition
+from app.services.research.stage import run_research_stage
+from app.services.retrieval import index_trusted_chunks
 from app.services.state_machine import TERMINAL, RunState, next_main_state
+from app.services.trust_gate import run_trust_gate
+
+
+def _spec_for(run: Run) -> ProblemSpec:
+    if run.problem_spec is None:
+        mode = cast(
+            Any,
+            (
+                run.mode
+                if run.mode in {"predict", "solve", "strategy", "risk", "research", "combined"}
+                else "combined"
+            ),
+        )
+        return ProblemSpec(objective=run.query, mode=mode, domain="product_launch")
+    return ProblemSpec.model_validate(run.problem_spec.payload)
+
+
+def _run_researching(db: Session, run: Run) -> None:
+    spec = _spec_for(run)
+    run_research_stage(db, run, spec)
+    db.flush()
+    run_trust_gate(db, run)
+    db.flush()
+    index_trusted_chunks(db, run)
+    db.flush()
 
 
 def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
     if not acquire_lease(run_id, owner):
         return
-    db = SessionLocal()
+    db = dbmod.SessionLocal()
     try:
         run = db.get(Run, run_id)
         if run is None:
@@ -33,6 +65,30 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
                 apply_transition(db, run, RunState.CANCELLED, stage="cancelled")
                 db.commit()
                 break
+            if current == RunState.RESEARCHING:
+                try:
+                    _run_researching(db, run)
+                    db.commit()
+                except Exception as exc:
+                    db.rollback()
+                    run = db.get(Run, run_id)
+                    if run is None:
+                        return
+                    emit(db, run, "research_failed", {"error": type(exc).__name__})
+                    apply_transition(db, run, RunState.FAILED, stage="failed")
+                    db.commit()
+                    break
+                run = db.get(Run, run_id)
+                if run is None:
+                    return
+                if RunState(run.state) != RunState.RESEARCHING:
+                    continue
+                try:
+                    apply_transition(db, run, RunState.FORMING_SOCIETY, stage="forming_society")
+                    db.commit()
+                except StaleRunVersion:
+                    db.rollback()
+                continue
             nxt = next_main_state(current)
             if nxt is None:
                 break
@@ -48,11 +104,21 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
             except StaleRunVersion:
                 db.rollback()
                 continue
+    except Exception:
+        try:
+            db.rollback()
+        except Exception:
+            pass
     finally:
         db.close()
         release_lease(run_id, owner)
 
 
 def start_pipeline(run_id: str) -> None:
+    from app import config as configmod
+
+    if configmod.settings.aase_pipeline_sync:
+        advance_run(run_id)
+        return
     thread = threading.Thread(target=advance_run, args=(run_id,), daemon=True)
     thread.start()

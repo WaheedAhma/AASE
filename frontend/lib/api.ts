@@ -25,6 +25,32 @@ export type Run = {
   updated_at: string;
 };
 
+export type EvidenceSource = {
+  id: string;
+  uri: string | null;
+  title: string | null;
+  source_class: string;
+  trust_status: string;
+  snapshot_version: string | null;
+  content: string | null;
+  provenance: Record<string, unknown>;
+  created_at: string | null;
+  fingerprint_sha256: string | null;
+};
+
+export type EvidenceClaim = {
+  claim?: string;
+  status?: string;
+  source_ids?: string[];
+};
+
+export type EvidenceResponse = {
+  run_id: string;
+  snapshot_version: string | null;
+  sources: EvidenceSource[];
+  claims: EvidenceClaim[];
+};
+
 export type RunEvent = {
   run_id: string;
   state: string;
@@ -69,5 +95,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ reason: "user_cancelled" }),
     }),
+  getEvidence: (runId: string) => request<EvidenceResponse>(`/v1/runs/${runId}/evidence`),
   eventsUrl: (runId: string) => `${API_BASE}/v1/runs/${runId}/events`,
 };

@@ -24,6 +24,22 @@ class Settings(BaseSettings):
     aase_sse_max_seconds: float = 120.0
     aase_blob_root: str = "./data/blobstore"
 
+    searxng_url: str = "http://localhost:8080"
+    aase_http_timeout_seconds: float = 8.0
+    aase_http_max_bytes: int = 2_000_000
+    aase_http_max_redirects: int = 3
+    aase_fetch_min_interval_seconds: float = 0.4
+    aase_live_research: bool = False
+    aase_live_http: bool = False
+    aase_playwright_fallback: bool = False
+    aase_max_upload_bytes: int = 20_000_000
+    clamav_url: str | None = None
+    aase_injection_classifier: str = "stub"
+    aase_embedding_backend: str = "stub"
+    aase_embedding_dims: int = 32
+    aase_search_result_limit: int = 5
+    aase_pipeline_sync: bool = False
+
     # Runtime price table used by the dry-run estimator (USD per 1M tokens).
     # Overridden at runtime if LiteLLM exposes live prices; never hard-code
     # a product SLA from these brochure numbers.

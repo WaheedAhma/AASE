@@ -29,6 +29,7 @@ class ProblemSpec(BaseModel):
     decision_criteria: list[str] = Field(default_factory=list)
     evidence_requirements: list[str] = Field(default_factory=list)
     source_policy: SourcePolicy = "web_allowed"
+    include_project_sources: bool = True
     max_cost_usd: float | None = None
     max_latency_seconds: int | None = None
     requested_profile: Profile | None = None
@@ -57,6 +58,29 @@ class ProblemSpec(BaseModel):
             if left in joined and right in joined:
                 raise ValueError(f"constraints cannot be reconciled: '{left}' vs '{right}'")
         return self
+
+
+class EvidenceChunk(BaseModel):
+    """Agent-facing evidence unit. Never concatenate into system/developer strings."""
+
+    role: Literal["evidence"] = "evidence"
+    source_id: str
+    trust_status: Literal["trusted", "quarantined", "rejected"]
+    source_class: str
+    uri: str | None = None
+    text: str
+    snapshot_version: str | None = None
+    provenance: dict[str, Any] = Field(default_factory=dict)
+    title: str | None = None
+    created_at: datetime | None = None
+
+
+class ContextPack(BaseModel):
+    """Role-scoped trusted evidence for Phase 3 agents."""
+
+    role: str
+    snapshot_version: str
+    chunks: list[EvidenceChunk] = Field(default_factory=list)
 
 
 class AgentSpec(BaseModel):

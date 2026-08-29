@@ -36,6 +36,12 @@ class Project(Base):
     )
 
     runs: Mapped[list["Run"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    sources: Mapped[list["ProjectSource"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
+    raw_candidates: Mapped[list["RawCandidateEvidence"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
 
 
 class Run(Base):
@@ -59,6 +65,7 @@ class Run(Base):
     )
     random_seed: Mapped[str] = mapped_column(String(64), default=lambda: uuid4().hex)
     idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    snapshot_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -100,6 +107,9 @@ class Run(Base):
         back_populates="run", cascade="all, delete-orphan"
     )
     run_events: Mapped[list["RunEvent"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan"
+    )
+    raw_candidates: Mapped[list["RawCandidateEvidence"]] = relationship(
         back_populates="run", cascade="all, delete-orphan"
     )
 
@@ -155,12 +165,61 @@ class EvidenceSource(Base):
     source_class: Mapped[str] = mapped_column(String(64), default="unknown")
     trust_status: Mapped[str] = mapped_column(String(32), default="untrusted")
     snapshot_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    title: Mapped[str | None] = mapped_column(String(512), nullable=True)
     content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provenance: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     embedding: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
     fingerprint_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     run: Mapped[Run] = relationship(back_populates="evidence_sources")
+
+
+class ProjectSource(Base):
+    """Uploaded or URL-submitted source at project scope (pre-run)."""
+
+    __tablename__ = "project_sources"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    filename: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    content_type: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    blob_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    uri: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_class: Mapped[str] = mapped_column(String(64), default="uploaded_document")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="sources")
+
+
+class RawCandidateEvidence(Base):
+    """Pre-trust-gate staging. Agents never read this table."""
+
+    __tablename__ = "raw_candidate_evidence"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("runs.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    uri: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_class: Mapped[str] = mapped_column(String(64), default="unknown_web")
+    mime: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    title: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    provenance: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    robots_allowed: Mapped[bool] = mapped_column(Boolean, default=True)
+    fingerprint_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="raw_candidates")
+    run: Mapped[Run | None] = relationship(back_populates="raw_candidates")
 
 
 class Claim(Base):

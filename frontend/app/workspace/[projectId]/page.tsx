@@ -46,6 +46,12 @@ export default function ProjectWorkspacePage() {
                   {run.state} · spend ${run.running_spend_usd.toFixed(4)} · {run.mode} / {run.profile}
                 </p>
               </Link>
+              <Link
+                href={`/workspace/${projectId}/runs/${run.id}/evidence`}
+                className="mt-2 inline-block text-xs text-brass-400 hover:text-brass-500"
+              >
+                Evidence
+              </Link>
             </li>
           ))}
           {runs.length === 0 ? (

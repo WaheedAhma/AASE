@@ -61,6 +61,10 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-aase}:${POSTGRES_PASSWORD:-aase}@postgres:5432/${POSTGRES_DB:-aase}
       VALKEY_URL: valkey://valkey:6379/0
       LITELLM_BASE_URL: http://litellm:4000
+      SEARXNG_URL: http://searxng:8080
+      AASE_LIVE_RESEARCH: "true"
+      AASE_INJECTION_CLASSIFIER: stub
+      AASE_EMBEDDING_BACKEND: stub
     depends_on:
       postgres:
         condition: service_healthy
@@ -81,6 +85,19 @@ services:
       NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
     depends_on:
       - backend
+
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    container_name: aase-searxng
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./infra/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8080/
+    depends_on:
+      - valkey
 
 volumes:
   aase_pgdata:

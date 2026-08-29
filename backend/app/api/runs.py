@@ -50,6 +50,7 @@ def _spec_from_request(body: RunCreate) -> ProblemSpec:
         time_horizon=body.time_horizon,
         constraints=body.constraints,
         source_policy=source_policy,
+        include_project_sources=body.research.project_sources,
         max_cost_usd=body.limits.max_cost_usd,
         max_latency_seconds=body.limits.max_latency_seconds,
         requested_profile=body.profile,

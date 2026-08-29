@@ -26,6 +26,12 @@ export default function RunStatusPage() {
         <p className="text-paper/70">{run?.query}</p>
         <IcsNotice />
         <RunLiveStatus runId={params.runId} initial={run ?? undefined} />
+        <Link
+          href={`/workspace/${params.projectId}/runs/${params.runId}/evidence`}
+          className="inline-flex rounded-full border border-brass-500/40 px-4 py-2 text-sm text-brass-400 hover:bg-brass-500/10"
+        >
+          Open evidence view
+        </Link>
         <p className="text-xs text-paper/40">
           Society, scenario, candidate arena, and the full launch report arrive in later phases. This
           screen proves the live pipe: stage, state, spend, cancel.

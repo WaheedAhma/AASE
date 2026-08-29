@@ -19,13 +19,27 @@ def db_url(tmp_path: Path) -> str:
 
 
 @pytest.fixture()
-def client(db_url: str, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:
+def client(
+    db_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Generator[TestClient, None, None]:
+    blob = tmp_path / "blob"
+    blob.mkdir()
     monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.setenv("AASE_BLOB_ROOT", str(blob))
+    monkeypatch.setenv("AASE_LIVE_RESEARCH", "0")
+    monkeypatch.setenv("AASE_INJECTION_CLASSIFIER", "stub")
+    monkeypatch.setenv("AASE_EMBEDDING_BACKEND", "stub")
     from app import config
     from app import db as dbmod
     from app.config import Settings
 
-    config.settings = Settings(database_url=db_url)
+    config.settings = Settings(
+        database_url=db_url,
+        aase_blob_root=str(blob),
+        aase_live_research=False,
+        aase_injection_classifier="stub",
+        aase_embedding_backend="stub",
+    )
     dbmod.configure_engine(db_url)
     dbmod.init_db()
 
