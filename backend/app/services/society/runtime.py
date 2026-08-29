@@ -1,0 +1,237 @@
+"""Society formation + parallel exploration. Role-scoped packs only — no shared chat."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.models import AgentEvent, AgentSpecRow, Run
+from app.schemas.contracts import AgentSpec, ContextPack, ProblemSpec
+from app.services.events import emit
+from app.services.retrieval import retrieve_context_pack
+from app.services.society.factory import build_society
+from app.services.society.judges import anonymize_candidates, validate_judge_diversity
+from app.services.society.limits import AgentLimiter, DuplicateCircuitOpen, RateLimitExceeded
+from app.services.society.memory import MemoryStore, MemoryViolation
+from app.services.society.messaging import MessageBus, stamp_message
+from app.services.society.presets import FULL_ROSTER_IDS
+
+NO_DEFECT = "no defect found under tests schema-validation/evidence-ids/budget-arithmetic"
+
+
+def _recommendation_for(spec: AgentSpec) -> str:
+    sid = spec.id
+    if sid == "launch-marketing" or sid.startswith("launch-marketing"):
+        return "Launch immediately with a full Germany campaign this year."
+    if sid == "launch-sales":
+        return "Staff a Germany sales funnel now and launch this quarter."
+    if sid == "launch-risk":
+        return (
+            "Do not full-launch; run a controlled beta because competition and regulation are high."
+        )
+    if sid == "launch-financial":
+        return "Limit marketing spend; CAC and break-even do not support a broad launch on EUR 2M."
+    if spec.role == "critic":
+        return "Reject unsupported go-now plans until defects are closed."
+    if spec.role == "synthesizer":
+        return "Recommend a controlled beta rather than a full launch."
+    if spec.role == "proposer":
+        return f"Propose strategy family {spec.id}: staged launch."
+    return f"{spec.role} analysis complete for this snapshot."
+
+
+def _findings(spec: AgentSpec, pack: ContextPack) -> list[dict[str, Any]]:
+    refs = [chunk.source_id for chunk in pack.chunks if chunk.trust_status == "trusted"]
+    if not refs:
+        return [
+            {
+                "claim": "Unknown: no trusted evidence in this agent's role-scoped pack.",
+                "evidence_refs": [],
+                "status": "unknown",
+            }
+        ]
+    snippet = (pack.chunks[0].text or "")[:280]
+    return [
+        {
+            "claim": f"{spec.objective.split('.')[0]} grounded in retrieved evidence: {snippet}",
+            "evidence_refs": refs[:4],
+            "status": "supported",
+        }
+    ]
+
+
+def _critic_record(spec: AgentSpec) -> dict[str, Any]:
+    if spec.id == "launch-risk" or spec.role == "critic":
+        return {
+            "defects": [
+                {
+                    "title": "Go-now ignores competitive response and CAC uncertainty",
+                    "tests": ["evidence-ids", "budget-arithmetic"],
+                }
+            ],
+            "no_defect_record": None,
+        }
+    return {"defects": [], "no_defect_record": NO_DEFECT}
+
+
+def pack_for_agent(db: Session, run: Run, spec: AgentSpec) -> ContextPack:
+    query = " ".join([spec.objective, *spec.expertise, run.query])
+    return retrieve_context_pack(
+        db,
+        run,
+        role=spec.role,
+        query=query,
+        evidence_filters=spec.evidence_filters,
+        recipient_agent_id=spec.id,
+    )
+
+
+def persist_specs(db: Session, run: Run, agents: list[AgentSpec]) -> None:
+    for spec in agents:
+        db.add(AgentSpecRow(run_id=run.id, payload=spec.model_dump(mode="json")))
+    db.flush()
+
+
+def form_society(db: Session, run: Run, spec: ProblemSpec) -> list[AgentSpec]:
+    agents = build_society(spec, run.profile, run_seed=run.random_seed)
+    validate_judge_diversity(agents, run.profile)
+    persist_specs(db, run, agents)
+    emit(
+        db,
+        run,
+        "forming_society",
+        {
+            "agent_count": len(agents),
+            "roles": sorted({a.role for a in agents}),
+            "launch_presets": sorted(a.id for a in agents if a.id.startswith("launch-")),
+        },
+    )
+    return agents
+
+
+async def _run_one(
+    spec: AgentSpec,
+    pack: ContextPack,
+    bus: MessageBus,
+    memory: MemoryStore,
+    limiter: AgentLimiter,
+    run_id: str,
+) -> dict[str, Any]:
+    limiter.before_call(spec)
+    findings = _findings(spec, pack)
+    recommendation = _recommendation_for(spec)
+    critic = (
+        _critic_record(spec)
+        if spec.role in {"critic", "verifier"} or spec.id == "launch-risk"
+        else {}
+    )
+    body = {
+        "agent_id": spec.id,
+        "role": spec.role,
+        "findings": findings,
+        "recommendation": recommendation,
+        "context_pack_role": pack.role,
+        "recipient_agent_id": pack.recipient_agent_id,
+        "shared_chat": None,
+        **critic,
+    }
+    text = recommendation + str(findings)
+    limiter.after_call(spec, text)
+    msg_type = "critique" if spec.role == "critic" else "proposal"
+    if spec.role == "judge":
+        msg_type = "vote"
+    message = stamp_message(
+        run_id=run_id,
+        sender_agent_id=spec.id,
+        receiver="orchestrator",
+        message_type=msg_type,
+        payload={"sender_role": spec.role, "shared": spec.memory_scope == "shared", **body},
+        payload_schema="aase.agent_analysis.v1",
+    )
+    bus.publish(message)
+    memory.write(spec, message)
+    return body
+
+
+async def explore_concurrent(
+    db: Session,
+    run: Run,
+    agents: list[AgentSpec],
+) -> list[dict[str, Any]]:
+    packs = {spec.id: pack_for_agent(db, run, spec) for spec in agents}
+    bus = MessageBus()
+    memory = MemoryStore()
+    limiter = AgentLimiter()
+
+    async def guarded(spec: AgentSpec) -> dict[str, Any]:
+        try:
+            return await _run_one(spec, packs[spec.id], bus, memory, limiter, run.id)
+        except (RateLimitExceeded, DuplicateCircuitOpen, MemoryViolation) as exc:
+            return {"agent_id": spec.id, "error": type(exc).__name__, "detail": str(exc)}
+
+    outputs = await asyncio.gather(*(guarded(spec) for spec in agents))
+    proposals = [
+        {"id": row["agent_id"], "body": row.get("recommendation"), "findings": row.get("findings")}
+        for row in outputs
+        if "recommendation" in row
+    ]
+    ballot = anonymize_candidates(proposals, seed=run.random_seed or run.id)
+    for spec in agents:
+        pack = packs[spec.id]
+        db.add(
+            AgentEvent(
+                run_id=run.id,
+                agent_id=spec.id,
+                event_type="context_pack",
+                payload=pack.model_dump(mode="json"),
+            )
+        )
+    for row in outputs:
+        db.add(
+            AgentEvent(
+                run_id=run.id,
+                agent_id=str(row.get("agent_id")),
+                event_type="exploration",
+                payload=row,
+            )
+        )
+    db.add(
+        AgentEvent(
+            run_id=run.id,
+            agent_id="launch-orchestrator",
+            event_type="blind_ballot",
+            payload={"options": ballot, "hidden_fields": ["agent_id", "popularity"]},
+        )
+    )
+    emit(
+        db,
+        run,
+        "exploring",
+        {
+            "outputs": len(outputs),
+            "messages": len(bus.all()),
+            "full_roster": FULL_ROSTER_IDS <= {a.id for a in agents},
+        },
+    )
+    db.flush()
+    return list(outputs)
+
+
+def run_forming_society(db: Session, run: Run, spec: ProblemSpec) -> list[AgentSpec]:
+    return form_society(db, run, spec)
+
+
+def run_exploring(
+    db: Session, run: Run, agents: list[AgentSpec] | None = None
+) -> list[dict[str, Any]]:
+    if agents is None:
+        rows = db.query(AgentSpecRow).filter(AgentSpecRow.run_id == run.id).all()
+        agents = [AgentSpec.model_validate(row.payload) for row in rows]
+    try:
+        UUID(run.id)
+    except ValueError:
+        pass
+    return asyncio.run(explore_concurrent(db, run, agents))

@@ -16,6 +16,7 @@ from app.services.leases import acquire_lease, release_lease
 from app.services.lifecycle import StaleRunVersion, apply_transition
 from app.services.research.stage import run_research_stage
 from app.services.retrieval import index_trusted_chunks
+from app.services.society.runtime import run_exploring, run_forming_society
 from app.services.state_machine import TERMINAL, RunState, next_main_state
 from app.services.trust_gate import run_trust_gate
 
@@ -85,6 +86,55 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
                     continue
                 try:
                     apply_transition(db, run, RunState.FORMING_SOCIETY, stage="forming_society")
+                    db.commit()
+                except StaleRunVersion:
+                    db.rollback()
+                continue
+            if current == RunState.FORMING_SOCIETY:
+                try:
+                    spec = _spec_for(run)
+                    run_forming_society(db, run, spec)
+                    db.commit()
+                except Exception as exc:
+                    db.rollback()
+                    run = db.get(Run, run_id)
+                    if run is None:
+                        return
+                    emit(db, run, "society_failed", {"error": type(exc).__name__})
+                    apply_transition(db, run, RunState.FAILED, stage="failed")
+                    db.commit()
+                    break
+                run = db.get(Run, run_id)
+                if run is None:
+                    return
+                if RunState(run.state) != RunState.FORMING_SOCIETY:
+                    continue
+                try:
+                    apply_transition(db, run, RunState.EXPLORING, stage="exploring")
+                    db.commit()
+                except StaleRunVersion:
+                    db.rollback()
+                continue
+            if current == RunState.EXPLORING:
+                try:
+                    run_exploring(db, run)
+                    db.commit()
+                except Exception as exc:
+                    db.rollback()
+                    run = db.get(Run, run_id)
+                    if run is None:
+                        return
+                    emit(db, run, "explore_failed", {"error": type(exc).__name__})
+                    apply_transition(db, run, RunState.FAILED, stage="failed")
+                    db.commit()
+                    break
+                run = db.get(Run, run_id)
+                if run is None:
+                    return
+                if RunState(run.state) != RunState.EXPLORING:
+                    continue
+                try:
+                    apply_transition(db, run, RunState.VERIFYING, stage="verifying")
                     db.commit()
                 except StaleRunVersion:
                     db.rollback()

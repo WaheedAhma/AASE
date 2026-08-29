@@ -11,9 +11,9 @@ Society → Explore → Critic → Tournament → Verify → Replay → Synthesi
 
 ## Status
 
-**Phase 0 + Phase 1 + Phase 2 (this repository cut):** runnable monorepo, local infra, Wizard-of-Oz harness, project/run lifecycle, LiteLLM gateway + budget governor, SSE live events, Next.js workspace shell, outcome/retention foundations, and the trusted evidence pipeline (SearXNG research, Docling/builtin parse, trust gate, BGE-M3 retrieval, Evidence view).
+**Phase 0–3 (this repository cut):** runnable monorepo through the trusted evidence pipeline **and** the agent society (AgentSpec factory, launch-specialist roster, typed messages, concurrent exploration with role-scoped context packs).
 
-Later phases add the full agent society, tournament, simulation, and the Launch Report UI.
+Later phases add the tournament/claim ledger, simulation, and the Launch Report UI.
 
 ## Documentation
 

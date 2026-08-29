@@ -83,6 +83,8 @@ class ContextPack(BaseModel):
     role: str
     snapshot_version: str
     chunks: list[EvidenceChunk] = Field(default_factory=list)
+    recipient_agent_id: str | None = None
+    query: str | None = None
 
 
 class AgentSpec(BaseModel):
@@ -102,6 +104,13 @@ class AgentSpec(BaseModel):
     model_family: str
     max_calls: int
     duplicate_output_kill_threshold: int = 3
+
+    @field_validator("max_calls")
+    @classmethod
+    def max_calls_positive(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("max_calls must be at least 1")
+        return value
 
 
 class ClaimCheck(BaseModel):

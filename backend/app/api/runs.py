@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 from app.models import (
+    AgentSpecRow,
     FollowUp,
     OutcomeReportRow,
     ProblemSpecRow,
@@ -151,6 +152,15 @@ def list_project_runs(project_id: UUID, db: Session = Depends(get_db)) -> list[d
         .all()
     )
     return [_to_read(r) for r in runs]
+
+
+@router.get("/runs/{run_id}/agents")
+def list_run_agents(run_id: UUID, db: Session = Depends(get_db)) -> dict[str, Any]:
+    run = db.get(Run, str(run_id))
+    if run is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    rows = db.query(AgentSpecRow).filter(AgentSpecRow.run_id == str(run_id)).all()
+    return {"run_id": run.id, "agents": [row.payload for row in rows]}
 
 
 @router.post("/runs/{run_id}/cancel", response_model=RunRead)

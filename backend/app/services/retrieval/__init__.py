@@ -68,8 +68,7 @@ def _postgres_fts_scores(db: Session, run: Run, query: str) -> dict[str, float]:
         return {}
     try:
         result = db.execute(
-            text(
-                """
+            text("""
                 SELECT id,
                        ts_rank_cd(
                            to_tsvector('english', coalesce(content, '')),
@@ -79,8 +78,7 @@ def _postgres_fts_scores(db: Session, run: Run, query: str) -> dict[str, float]:
                 WHERE run_id = :run_id
                   AND trust_status = 'trusted'
                   AND snapshot_version IS NOT DISTINCT FROM :snap
-                """
-            ),
+                """),
             {"q": query, "run_id": run.id, "snap": run.snapshot_version},
         )
         return {str(row[0]): float(row[1] or 0.0) for row in result}
@@ -95,6 +93,8 @@ def retrieve_context_pack(
     role: str,
     query: str,
     limit: int = 8,
+    evidence_filters: dict[str, object] | None = None,
+    recipient_agent_id: str | None = None,
 ) -> ContextPack:
     """Return trusted-only chunks. Quarantined/rejected never enter shared context."""
     trusted = (
@@ -106,6 +106,12 @@ def retrieve_context_pack(
         )
         .all()
     )
+    filters = evidence_filters or {}
+    allowed_classes = filters.get("source_class")
+    if isinstance(allowed_classes, str):
+        allowed_classes = [allowed_classes]
+    if isinstance(allowed_classes, list) and allowed_classes:
+        trusted = [row for row in trusted if row.source_class in allowed_classes]
     embedder = get_embedder()
     query_vec = embedder.embed([query])[0]
     fts_sql = _postgres_fts_scores(db, run, query)
@@ -130,4 +136,6 @@ def retrieve_context_pack(
         role=role,
         snapshot_version=run.snapshot_version or "",
         chunks=chunks,
+        recipient_agent_id=recipient_agent_id,
+        query=query,
     )

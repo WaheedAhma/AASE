@@ -96,9 +96,7 @@ def _shared_strings(zf: zipfile.ZipFile) -> list[str]:
     for si in root.iter():
         if _local_tag(si.tag) != "si":
             continue
-        shared.append(
-            "".join(t.text or "" for t in si.iter() if _local_tag(t.tag) == "t")
-        )
+        shared.append("".join(t.text or "" for t in si.iter() if _local_tag(t.tag) == "t"))
     return shared
 
 
@@ -134,9 +132,7 @@ def _xlsx_text(data: bytes) -> str:
                 if _local_tag(row.tag) != "row":
                     continue
                 values = [
-                    _xlsx_cell_text(cell, shared)
-                    for cell in row
-                    if _local_tag(cell.tag) == "c"
+                    _xlsx_cell_text(cell, shared) for cell in row if _local_tag(cell.tag) == "c"
                 ]
                 line = " | ".join(v for v in values if v)
                 if line:

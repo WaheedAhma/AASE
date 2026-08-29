@@ -38,6 +38,7 @@ dev = [
 docs = ["docling>=2.0.0"]
 embeddings = ["FlagEmbedding>=1.2.11"]
 browser = ["playwright>=1.49.0"]
+maf = ["agent-framework>=1.0.0"]
 
 [project.scripts]
 aase-validate = "tools.manual_validation.cli:main"

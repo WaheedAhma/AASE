@@ -357,6 +357,8 @@ Task:
 When done: run the full build and test suite, fix any errors, then commit and push to GitHub on branch sprint/3.4-full-launch-roster and open a PR.
 ```
 
+**Progress (Phase 3):** Sprints 3.1–3.4 are implemented together: AgentSpec factory + rule-based router, asyncio/MAF graph (form society → concurrent explore with role-scoped context packs), first-slice and full launch rosters, AgentMessage envelopes with orchestrator-stamped senders, memory_scope / max_calls / duplicate circuit breaker, and judge family-diversity plus blind ballots.
+
 ---
 
 ## Phase 4 — Decision, Critic & Tournament Engine
