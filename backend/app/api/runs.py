@@ -40,9 +40,11 @@ from app.schemas.contracts import ProblemSpec, SourcePolicy
 from app.services.budget import dry_run_allowed
 from app.services.estimator import estimate_run
 from app.services.events import emit, subscribe, unsubscribe
+from app.services.kill_switch import is_engaged
 from app.services.lifecycle import apply_transition
 from app.services.pipeline import start_pipeline
 from app.services.progress import run_progress
+from app.services.reconstruct import reconstruct_run
 from app.services.state_machine import RunState, can_transition
 
 router = APIRouter(prefix="/v1", tags=["runs"])
@@ -92,6 +94,11 @@ def create_run(body: RunCreate, db: Session = Depends(get_db)) -> dict[str, Any]
     project = db.get(Project, str(body.project_id))
     if project is None:
         raise HTTPException(status_code=404, detail="project not found")
+    if is_engaged():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="kill switch engaged; new runs are blocked",
+        )
 
     if body.idempotency_key:
         existing = db.query(Run).filter(Run.idempotency_key == body.idempotency_key).first()
@@ -277,6 +284,14 @@ def get_run_result(run_id: UUID, db: Session = Depends(get_db)) -> dict[str, Any
     if pack is None:
         raise HTTPException(status_code=404, detail="decision pack not ready")
     return pack.payload
+
+
+@router.get("/runs/{run_id}/reconstruction")
+def get_run_reconstruction(run_id: UUID, db: Session = Depends(get_db)) -> dict[str, Any]:
+    run = db.get(Run, str(run_id))
+    if run is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    return reconstruct_run(db, run)
 
 
 @router.post("/runs/{run_id}/cancel", response_model=RunRead)

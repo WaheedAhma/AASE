@@ -141,4 +141,8 @@ def run_trust_gate(
         "trust_gate",
         {"snapshot_version": snapshot, **counts},
     )
+    from app.services.telemetry import record_evidence
+
+    for status, count in counts.items():
+        record_evidence(str(status), count=int(count))
     return counts

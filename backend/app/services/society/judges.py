@@ -43,6 +43,18 @@ def anonymize_candidates(candidates: list[dict[str, Any]], *, seed: str) -> list
     return labelled
 
 
+def remaining_judge_ok(panel: list[AgentSpec], failed_ids: set[str]) -> bool:
+    """Continue only if quorum and model-family diversity remain. Master doc §23."""
+    remaining = [agent for agent in panel if agent.id not in failed_ids]
+    families = {agent.model_family for agent in remaining}
+    quorum = max(2, (len(panel) + 1) // 2)
+    return len(remaining) >= quorum and len(families) >= 2
+
+
+class JudgeQuorumError(ValueError):
+    pass
+
+
 def correlated_pairs(
     votes: list[dict[str, Any]], *, threshold: float = 0.99
 ) -> list[tuple[str, str]]:

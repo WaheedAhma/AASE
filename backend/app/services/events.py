@@ -12,13 +12,28 @@ _subscribers: dict[str, list[list[dict[str, Any]]]] = defaultdict(list)
 _lock = Lock()
 
 
+def _redact(value: Any) -> Any:
+    from app.services.trust_gate.patterns import redact_secrets
+
+    if isinstance(value, str):
+        return redact_secrets(value)
+    if isinstance(value, dict):
+        return {str(key): _redact(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_redact(item) for item in value]
+    return value
+
+
 def emit(db: Session, run: Run, stage: str, extra: dict[str, Any] | None = None) -> RunEvent:
+    extra_payload: dict[str, Any]
+    redacted = _redact(extra or {})
+    extra_payload = redacted if isinstance(redacted, dict) else {}
     event = RunEvent(
         run_id=run.id,
         state=run.state,
         state_version=run.state_version,
         stage=stage,
-        payload=extra or {},
+        payload=extra_payload,
     )
     db.add(event)
     payload = {
@@ -27,7 +42,7 @@ def emit(db: Session, run: Run, stage: str, extra: dict[str, Any] | None = None)
         "state_version": run.state_version,
         "stage": stage,
         "running_spend_usd": run.running_spend_usd,
-        **(extra or {}),
+        **extra_payload,
     }
     try:
         from app.services.progress import run_progress

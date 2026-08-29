@@ -17,6 +17,10 @@ class SearchHit:
     snippet: str
 
 
+class SearchUnavailable(RuntimeError):
+    """SearXNG or the search transport failed. Master doc §23."""
+
+
 class SearchTool:
     def __init__(
         self, base_url: str | None = None, transport: httpx.BaseTransport | None = None
@@ -37,8 +41,8 @@ class SearchTool:
                 response = client.get(f"{self.base_url}/search", params=params)
                 response.raise_for_status()
                 payload: dict[str, Any] = response.json()
-        except (httpx.HTTPError, ValueError):
-            return []
+        except (httpx.HTTPError, ValueError) as exc:
+            raise SearchUnavailable(str(exc)) from exc
         hits: list[SearchHit] = []
         for row in payload.get("results") or []:
             url = str(row.get("url") or "")

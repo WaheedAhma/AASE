@@ -129,8 +129,12 @@ def apply_candidate_to_branches(
 
 
 def run_replay(db: Session, run: Run) -> dict[str, Any]:
+    from app.config import settings
     from app.schemas.contracts import ProblemSpec
     from app.services.simulation.branches import construct_branches
+
+    if not settings.aase_oasis_enabled:
+        emit(db, run, "oasis_skipped", {"reason": "generic_simulation_kernel"})
 
     if run.problem_spec is None:
         spec = ProblemSpec(objective=run.query, mode="combined", domain="product_launch")

@@ -11,7 +11,13 @@ from sqlalchemy.orm import Session
 from app.models import Candidate, CandidateScore, JudgeVote, Run
 from app.schemas.contracts import AgentSpec
 from app.services.events import emit
-from app.services.society.judges import anonymize_candidates, correlated_pairs, judges_of
+from app.services.society.judges import (
+    JudgeQuorumError,
+    anonymize_candidates,
+    correlated_pairs,
+    judges_of,
+    remaining_judge_ok,
+)
 
 
 def _strength(candidate: Candidate) -> float:
@@ -88,11 +94,19 @@ def run_tournament(
         ]
     rng = random.Random(run.random_seed or run.id)
     raw_votes: list[dict[str, Any]] = []
+    failed: set[str] = set()
     for left, right in itertools.combinations(candidates, 2):
         for judge in panel:
+            if judge.id in failed:
+                continue
             swap = bool(rng.getrandbits(1))
             seed = f"{run.random_seed}:{left.id}:{right.id}:{judge.id}"
-            raw_votes.append(_compare(left, right, judge, swap=swap, seed=seed))
+            try:
+                raw_votes.append(_compare(left, right, judge, swap=swap, seed=seed))
+            except Exception:
+                failed.add(judge.id)
+                if not remaining_judge_ok(panel, failed):
+                    raise JudgeQuorumError("judge quorum or family diversity lost") from None
 
     skipped: set[tuple[tuple[str, str], str]] = set()
     by_contest: dict[tuple[str, str], list[dict[str, Any]]] = {}

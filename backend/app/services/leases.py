@@ -24,7 +24,12 @@ def _try_valkey() -> _ValkeyLike | None:
     try:
         from valkey import Valkey
 
-        client = Valkey.from_url(settings.valkey_url, decode_responses=True)
+        client = Valkey.from_url(
+            settings.valkey_url,
+            decode_responses=True,
+            socket_connect_timeout=0.2,
+            socket_timeout=0.2,
+        )
         client.ping()
         return client  # type: ignore[return-value]
     except Exception:
@@ -65,3 +70,25 @@ def release_lease(run_id: str, owner: str) -> None:
         existing = _memory.get(run_id)
         if existing and existing[0] == owner:
             _memory.pop(run_id, None)
+
+
+def purge_run_ephemeral(run_id: str) -> None:
+    """Drop lease and cache keys after deletion or Valkey loss."""
+    global _valkey
+    if _valkey is None:
+        _valkey = _try_valkey()
+    if _valkey is not None:
+        try:
+            _valkey.delete(f"aase:lease:{run_id}")
+            _valkey.delete(f"aase:cancel:{run_id}")
+        except Exception:
+            pass
+    with _lock:
+        _memory.pop(run_id, None)
+
+
+def restore_ephemeral_from_checkpoint(run_id: str, owner: str | None) -> None:
+    """After Valkey restart, Postgres remains authoritative; recreate the lease."""
+    if not owner:
+        return
+    acquire_lease(run_id, owner)

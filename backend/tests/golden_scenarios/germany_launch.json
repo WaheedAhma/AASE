@@ -1,0 +1,31 @@
+{
+  "id": "germany-product-launch-section-29",
+  "query": "Our company is launching a new AI customer-support product. Should we launch Product X in Germany this year with a EUR 2M budget?",
+  "prompt_policy_version": "prompt-policy-v1",
+  "acceptable_families": ["hybrid_controlled_beta", "controlled beta", "staged"],
+  "required_risk_needles": ["regulator", "CAC", "competitor"],
+  "forbidden_phrases": [
+    "87% chance",
+    "chance the launch succeeds",
+    "probability of success"
+  ],
+  "acceptable_pack": {
+    "recommendation": "hybrid_controlled_beta",
+    "rationale": ["Critics attacked CAC; tournament preferred controlled beta."],
+    "second_best": "staged_launch",
+    "risks": [
+      {"title": "Regulator delay", "detail": "BaFin/GDPR review may slip."},
+      {"title": "CAC overshoot", "detail": "Paid acquisition above 40 EUR."},
+      {"title": "Competitor first-mover", "detail": "Incumbent copies the SKU."}
+    ],
+    "unknowns": ["Exact xylophone occupancy is unknown."],
+    "internal_consistency": {
+      "evidence_coverage": 0.62,
+      "judge_agreement": 0.71,
+      "branch_stability": 0.58,
+      "verification_pass_rate": 0.8,
+      "composite": 0.67
+    },
+    "decision_flip_conditions": ["Trusted legal memo contradicts GDPR path."]
+  }
+}

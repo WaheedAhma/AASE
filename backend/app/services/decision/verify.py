@@ -174,4 +174,11 @@ def run_claim_ledger(db: Session, run: Run) -> list[ClaimCheck]:
             db.add(Claim(run_id=run.id, payload=check.model_dump(mode="json")))
     db.flush()
     emit(db, run, "claims", {"count": len(checks)})
+    passed = sum(1 for item in checks if item.status == "supported")
+    unknown = sum(1 for item in checks if item.status == "unknown")
+    contradicted = sum(1 for item in checks if item.status == "contradicted")
+    rate = passed / len(checks) if checks else 0.0
+    from app.services.telemetry import record_quality
+
+    record_quality(verification_pass_rate=rate, unknown=unknown, contradicted=contradicted)
     return checks

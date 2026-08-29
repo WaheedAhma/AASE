@@ -29,6 +29,11 @@ def client(
     monkeypatch.setenv("AASE_LIVE_RESEARCH", "0")
     monkeypatch.setenv("AASE_INJECTION_CLASSIFIER", "stub")
     monkeypatch.setenv("AASE_EMBEDDING_BACKEND", "stub")
+    from app.services.kill_switch import reset_for_tests
+    from app.services.telemetry import reset as reset_telemetry
+
+    reset_for_tests()
+    reset_telemetry()
     from app import config
     from app import db as dbmod
     from app.config import Settings

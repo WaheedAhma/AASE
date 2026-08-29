@@ -11,9 +11,9 @@ Society → Explore → Critic → Tournament → Verify → Replay → Synthesi
 
 ## Status
 
-**Phase 0–6 (this repository cut):** runnable monorepo through evidence, society, decision, replay, and the product UX (Live Run, Society, Scenario, Options, Evidence, Launch Report, steer/cancel).
+**Phase 0–7 (this repository cut):** runnable monorepo through evidence, society, decision, replay, product UX, and hardening (observability, reliability tests, kill switch, retention, readiness report).
 
-Later phases add observability hardening, full test matrix, and production-readiness work.
+Later work is post-MVP SaaS (authn, signed DPAs, live soak, restore drills) — see `docs/production-readiness-report.md`.
 
 ## Documentation
 
@@ -24,7 +24,8 @@ Later phases add observability hardening, full test matrix, and production-readi
 | [docs/uiux.md](docs/uiux.md) | Screens, design principles, ICS wording |
 | [docs/sprints.md](docs/sprints.md) | Sprint plan and acceptance criteria |
 | [docs/AASE_Consolidated_Project_Documentation.md](docs/AASE_Consolidated_Project_Documentation.md) | Authoritative architecture, schemas, APIs |
-| [docs/phase-0-validation-results.md](docs/phase-0-validation-results.md) | Template for 3–5 manual validation runs |
+| [docs/production-readiness-report.md](docs/production-readiness-report.md) | Phase 7 gates, DoD, remaining gaps |
+| [docs/outcome-reports-collection.md](docs/outcome-reports-collection.md) | Calibration follow-up without voluntary-only data |
 
 ## Quick start
 
@@ -79,7 +80,7 @@ Anywhere uncertainty is shown, AASE uses an **Internal Consistency Score** (evid
 /backend     FastAPI · Pydantic · SQLAlchemy · Alembic
 /frontend    Next.js (App Router) · TypeScript strict · Tailwind
 /docs        Product + engineering source of truth
-/infra       Postgres init, LiteLLM config
+/infra       Postgres init, LiteLLM, Prometheus, Grafana dashboards
 ```
 
 ## Tests

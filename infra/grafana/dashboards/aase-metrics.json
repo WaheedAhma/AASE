@@ -1,0 +1,50 @@
+{
+  "title": "AASE metric groups",
+  "uid": "aase-section-21",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Performance — stage latency",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "rate(aase_stage_latency_seconds_sum[5m])" }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Model usage — tokens",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "rate(aase_model_tokens_total[5m])" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Evidence — chunks by trust",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{ "expr": "rate(aase_evidence_chunks_total[5m])" }]
+    },
+    {
+      "id": 4,
+      "type": "gauge",
+      "title": "Quality — verification pass rate",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [{ "expr": "aase_quality_ratio{metric=\"verification_pass_rate\"}" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Reliability — fallbacks and kill switch",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [{ "expr": "rate(aase_reliability_events_total[5m])" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Cache — semantic hits",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [{ "expr": "rate(aase_cache_events_total[5m])" }]
+    }
+  ]
+}

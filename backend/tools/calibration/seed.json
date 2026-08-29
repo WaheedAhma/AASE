@@ -14,5 +14,7 @@
   {"case_key": "cal-13", "domain": "product_launch", "problem_summary": "SG regional HQ launch.", "known_outcome": "competitor-early favored delay", "source": "synthetic"},
   {"case_key": "cal-14", "domain": "product_launch", "problem_summary": "ES tourism-tech launch.", "known_outcome": "supply constraint favored staged", "source": "synthetic"},
   {"case_key": "cal-15", "domain": "product_launch", "problem_summary": "BR marketplace launch.", "known_outcome": "adoption-slow shock favored partnership", "source": "synthetic"},
-  {"case_key": "cal-16", "domain": "product_launch", "problem_summary": "KR gaming-adjacent launch.", "known_outcome": "dependency-fail favored do-not-launch", "source": "synthetic"}
+  {"case_key": "cal-16", "domain": "product_launch", "problem_summary": "KR gaming-adjacent launch.", "known_outcome": "dependency-fail favored do-not-launch", "source": "synthetic"},
+  {"case_key": "cal-17", "domain": "product_launch", "problem_summary": "MX retail-media launch.", "known_outcome": "controlled beta beat national TV burst", "source": "historical"},
+  {"case_key": "cal-18", "domain": "product_launch", "problem_summary": "IE privacy-tech launch.", "known_outcome": "wait-for-DPC guidance was correct", "source": "synthetic"}
 ]

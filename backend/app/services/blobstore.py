@@ -39,6 +39,14 @@ class LocalFilesystemBlobStore:
     def uri(self, key: str) -> str:
         return f"blob://{key}"
 
+    def delete(self, key: str) -> None:
+        path = self.root / key
+        meta = self.root / f"{key}.meta"
+        if path.is_file():
+            path.unlink()
+        if meta.is_file():
+            meta.unlink()
+
 
 def default_blob_store() -> LocalFilesystemBlobStore:
     return LocalFilesystemBlobStore()

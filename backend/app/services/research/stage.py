@@ -10,11 +10,12 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import RawCandidateEvidence, Run
 from app.schemas.contracts import ProblemSpec
+from app.services.degradation import evidence_limitation
 from app.services.events import emit
 from app.services.research.extract import ExtractTool
 from app.services.research.fetch import FetchError, FetchTool
 from app.services.research.robots import robots_allowed
-from app.services.research.search import SearchTool
+from app.services.research.search import SearchTool, SearchUnavailable
 from app.services.research.source_class import classify_web_url
 from app.services.research.ssrf import UnsafeUrl
 
@@ -111,11 +112,12 @@ def run_research_stage(
     elif web_ok:
         try:
             hits = search.search(spec.objective)
-        except Exception:
+        except SearchUnavailable:
             hits = []
             limitations.append("web_search_unavailable")
-        if not hits:
-            limitations.append("web_search_unavailable")
+            evidence_limitation(db, run, "web_search_unavailable")
+        if web_ok and not hits and "web_search_unavailable" not in limitations:
+            limitations.append("no_web_hits")
         for hit in hits:
             try:
                 if not robots_allowed(hit.url, fetch.fetch_bytes):

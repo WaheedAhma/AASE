@@ -9,7 +9,10 @@ from app.models import EvidenceSource, Run
 from app.schemas.contracts import ContextPack, EvidenceChunk
 from app.services.events import emit
 from app.services.retrieval.embeddings import cosine, get_embedder, get_reranker
+from app.services.telemetry import record_cache, record_retrieval_hit
 from app.services.trust_gate import to_evidence_chunk
+
+_pack_cache: dict[tuple[str, str, str], ContextPack] = {}
 
 
 def _vector_literal(values: list[float]) -> str:
@@ -97,6 +100,12 @@ def retrieve_context_pack(
     recipient_agent_id: str | None = None,
 ) -> ContextPack:
     """Return trusted-only chunks. Quarantined/rejected never enter shared context."""
+    cache_key = (run.id, run.snapshot_version or "", f"{role}:{query}:{limit}")
+    cached = _pack_cache.get(cache_key)
+    if cached is not None:
+        record_cache("semantic_hit")
+        return cached.model_copy(update={"recipient_agent_id": recipient_agent_id})
+    record_cache("semantic_miss")
     trusted = (
         db.query(EvidenceSource)
         .filter(
@@ -132,10 +141,13 @@ def retrieve_context_pack(
         reverse=True,
     )
     chunks: list[EvidenceChunk] = [to_evidence_chunk(row) for _score, row in ranked[:limit]]
-    return ContextPack(
+    record_retrieval_hit(len(chunks))
+    pack = ContextPack(
         role=role,
         snapshot_version=run.snapshot_version or "",
         chunks=chunks,
         recipient_agent_id=recipient_agent_id,
         query=query,
     )
+    _pack_cache[cache_key] = pack
+    return pack

@@ -13,13 +13,15 @@ from app.models import Run
 from app.schemas.contracts import ProblemSpec
 from app.services.decision import run_exploring_decision, run_verifying_decision
 from app.services.events import emit
+from app.services.kill_switch import is_engaged
 from app.services.leases import acquire_lease, release_lease
 from app.services.lifecycle import StaleRunVersion, apply_transition
 from app.services.research.stage import run_research_stage
 from app.services.retrieval import index_trusted_chunks
 from app.services.simulation import persist_scores, run_replay
 from app.services.society.runtime import run_exploring, run_forming_society
-from app.services.state_machine import TERMINAL, RunState, next_main_state
+from app.services.state_machine import TERMINAL, RunState, can_transition, next_main_state
+from app.services.telemetry import record_active_agents, record_stage, span
 from app.services.trust_gate import run_trust_gate
 
 
@@ -62,6 +64,16 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
             if run is None:
                 return
             current = RunState(run.state)
+            if is_engaged() and current not in TERMINAL and current != RunState.CANCEL_REQUESTED:
+                run.cancel_reason = run.cancel_reason or "kill_switch"
+                if can_transition(current, RunState.CANCEL_REQUESTED):
+                    apply_transition(db, run, RunState.CANCEL_REQUESTED, stage="kill_switch")
+                    db.commit()
+                    continue
+                if can_transition(current, RunState.CANCELLED):
+                    apply_transition(db, run, RunState.CANCELLED, stage="cancelled")
+                    db.commit()
+                break
             if current in TERMINAL:
                 break
             if current == RunState.CANCEL_REQUESTED:
@@ -70,7 +82,10 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
                 break
             if current == RunState.RESEARCHING:
                 try:
-                    _run_researching(db, run)
+                    started = time.perf_counter()
+                    with span("research"):
+                        _run_researching(db, run)
+                    record_stage("research", time.perf_counter() - started)
                     db.commit()
                 except Exception as exc:
                     db.rollback()
@@ -96,6 +111,7 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
                 try:
                     spec = _spec_for(run)
                     run_forming_society(db, run, spec)
+                    record_active_agents(run.id, len(run.agent_specs or []))
                     db.commit()
                 except Exception as exc:
                     db.rollback()

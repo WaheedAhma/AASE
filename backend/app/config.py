@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     aase_search_result_limit: int = 5
     aase_pipeline_sync: bool = False
     aase_evidence_stale_days: int = 365
+    aase_ops_token: str = "dev-ops"
+    aase_oasis_enabled: bool = False
+    aase_run_rate_per_project_hour: int = 120
+    aase_otel_service_name: str = "aase-backend"
 
     # Runtime price table used by the dry-run estimator (USD per 1M tokens).
     # Overridden at runtime if LiteLLM exposes live prices; never hard-code

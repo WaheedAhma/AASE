@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Project
 from app.schemas.api import ProjectCreate, ProjectRead
+from app.services.retention import purge_project
 
 router = APIRouter(prefix="/v1/projects", tags=["projects"])
 
@@ -36,5 +37,5 @@ def delete_project(project_id: UUID, db: Session = Depends(get_db)) -> None:
     project = db.get(Project, str(project_id))
     if project is None:
         raise HTTPException(status_code=404, detail="project not found")
-    db.delete(project)
+    purge_project(db, project)
     db.flush()

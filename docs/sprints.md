@@ -639,7 +639,7 @@ Task:
 When done: run the full build and test suite, fix any errors, then commit and push to GitHub on branch sprint/6.5-steering-cancellation-ux and open a PR.
 ```
 
-**Progress (Phase 6):** Sprints 6.1–6.5 are implemented together: Live Run (stage, team size, sources, branches, spend, confirm-cancel, optional steer), Society graph, Scenario/Candidate Arena, Evidence explorer with claim anchors, Launch Report as the completed-run default, GET /agents /candidates /result /progress, and POST /steer.
+**Progress (Phase 7):** Sprints 7.1–7.5 are implemented together: OpenTelemetry + Prometheus/Grafana (section 21 groups), reconstruct-run endpoint, testing pyramid + scheduled reliability workflow, §23 fallbacks and kill switch, retention/blob/Valkey/log cascade, 18-case calibration seed, and `docs/production-readiness-report.md`.
 
 ---
 
@@ -786,8 +786,8 @@ When done: run the full build and full test suite (including load/chaos/security
 | 6 | 6.3 Evidence explorer | Implemented in this cut | Claim anchors, class/trust, freshness |
 | 6 | 6.4 Decision pack / Launch report | Implemented in this cut | GET /result + report layout |
 | 6 | 6.5 Steering & cancellation UX | Implemented in this cut | POST /steer + confirm-cancel |
-| 7 | 7.1 Observability & auditability | Not started | |
-| 7 | 7.2 Full testing suite | Not started | |
-| 7 | 7.3 Failure recovery & kill switch | Not started | |
-| 7 | 7.4 Retention & calibration seed | Not started | |
-| 7 | 7.5 Production readiness review | Not started | |
+| 7 | 7.1 Observability & auditability | Implemented in this cut | OTel/Prometheus + reconstruct |
+| 7 | 7.2 Full testing suite | Implemented in this cut | Golden, chaos, security, load scripts |
+| 7 | 7.3 Failure recovery & kill switch | Implemented in this cut | §23 fallbacks + ops kill switch |
+| 7 | 7.4 Retention & calibration seed | Implemented in this cut | Cascade + 18 backtest cases |
+| 7 | 7.5 Production readiness review | Implemented in this cut | production-readiness-report.md |
