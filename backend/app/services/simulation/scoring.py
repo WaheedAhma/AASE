@@ -255,13 +255,27 @@ def persist_scores(db: Session, run: Run, spec: ProblemSpec) -> ConsistencyBreak
                 stability=payload.get("stability"),
             )
         )
+    rationale = [
+        "Tournament, verification, and counterfactual replay informed this pick.",
+        f"Second-best family: {second.family if second else 'none recorded'}.",
+        "Critics and judges are required to disagree in the trace; see Candidate Arena.",
+    ]
+    refs: list[str] = []
+    for claim_row in db.query(Claim).filter(Claim.run_id == run.id).all():
+        for sid in (claim_row.payload or {}).get("source_ids") or []:
+            refs.append(str(sid))
+    unknowns = [
+        str((claim_row.payload or {}).get("claim"))
+        for claim_row in db.query(Claim).filter(Claim.run_id == run.id).all()
+        if (claim_row.payload or {}).get("status") in {"unknown", "contradicted"}
+    ]
     pack = DecisionPack(
         run_id=run.id,
         recommendation=(winner.family if winner else "No stable recommendation"),
-        rationale=["Tournament, verification, and counterfactual replay informed this pick."],
+        rationale=rationale,
         second_best=None if second is None else second.family,
         expected_outcomes=outcomes,
-        evidence_refs=[],
+        evidence_refs=sorted(set(refs)),
         assumptions=["Scenario branches are robustness tests, not calibrated forecasts."],
         risks=[
             RiskItem(
@@ -270,9 +284,14 @@ def persist_scores(db: Session, run: Run, spec: ProblemSpec) -> ConsistencyBreak
                 mitigation="Review Adverse branch shocks before acting.",
             )
         ],
-        unknowns=[],
+        unknowns=unknowns,
         internal_consistency=ics,
-        decision_flip_conditions=["Material change in trusted evidence or Adverse stability."],
+        decision_flip_conditions=[
+            "Material change in trusted evidence or Adverse stability.",
+            "30 days: freeze the cohort, instrument CAC, keep the kill switch tested.",
+            "60 days: review regulator delay and competitor entry against this pack.",
+            "90 days: re-run the question if demand or cost indices move more than 15%.",
+        ],
         metadata=RunMetadata(
             profile=run.profile,
             snapshot_version=run.snapshot_version,

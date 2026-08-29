@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { IcsNotice } from "@/components/IcsNotice";
 import { IcsBreakdown } from "@/components/IcsBreakdown";
+import { RunNav } from "@/components/RunNav";
 import { ScenarioView } from "@/components/ScenarioView";
 import { api, type BranchesResponse } from "@/lib/api";
 
@@ -35,6 +36,7 @@ export default function ScenarioPage() {
           Base, Optimistic, and Adverse branches change explicit variables. This is a robustness
           test, not a forecast.
         </p>
+        <RunNav projectId={params.projectId} runId={params.runId} />
         <IcsNotice />
         {data?.internal_consistency ? <IcsBreakdown data={data.internal_consistency} /> : null}
         {error ? <p className="text-sm text-clay">{error}</p> : null}

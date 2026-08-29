@@ -27,6 +27,29 @@ test("create a workspace, start a run, see live state via SSE", async ({ page, r
 
   await expect(page.getByTestId("live-status")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("run-state")).toBeVisible();
+  await expect(page.getByTestId("agent-count")).toBeVisible();
+  await expect(page.getByTestId("running-spend")).toBeVisible();
   const state = await page.getByTestId("run-state").innerText();
   expect(state.length).toBeGreaterThan(2);
+  await page.getByRole("link", { name: "Scenarios" }).click();
+  await expect(page.getByRole("heading", { name: /Scenario view/i })).toBeVisible();
+  await page.getByRole("link", { name: "Options" }).click();
+  await expect(page.getByRole("heading", { name: /Options/i })).toBeVisible();
+});
+
+test("cancel requires confirmation", async ({ page, request }) => {
+  const health = await request.get(`${API}/health`);
+  test.skip(!health.ok(), "backend is not running");
+  const project = await request.post(`${API}/v1/projects`, {
+    data: { name: `E2E cancel ${Date.now()}` },
+  });
+  const { id: projectId } = (await project.json()) as { id: string };
+  await page.goto(`/workspace/${projectId}/new`);
+  await page.getByPlaceholder(/Should we launch Product X/i).fill("Should we delay?");
+  await page.getByRole("button", { name: /Ask the strategy team/i }).click();
+  await expect(page.getByTestId("live-status")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: /Cancel this run/i }).click();
+  await expect(page.getByTestId("cancel-confirm")).toBeVisible();
+  await page.getByRole("button", { name: /Keep going/i }).click();
+  await expect(page.getByTestId("cancel-confirm")).toHaveCount(0);
 });

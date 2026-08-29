@@ -26,8 +26,12 @@ function SourceCard({ source, tone }: { source: EvidenceSource; tone: "trusted" 
   return (
     <li id={`source-${source.id}`} className={`rounded-xl border ${border} bg-ink-900/60 p-4`}>
       <p className="text-sm text-paper">{source.title || source.uri || "Untitled source"}</p>
-      <p className="mt-1 text-xs uppercase tracking-[0.16em] text-sage">
-        {classLabel(source.source_class)} · {source.trust_status}
+      <p className="mt-1 text-xs uppercase tracking-[0.16em] text-paper">
+        <span className={tone === "trusted" ? "text-sage" : "text-clay"}>
+          {classLabel(source.source_class)}
+        </span>
+        {" · "}
+        <span>{source.trust_status}</span>
       </p>
       <p className="mt-3 whitespace-pre-wrap text-sm text-paper/70">
         {(source.content || "").slice(0, 600)}
@@ -128,8 +132,10 @@ export function EvidenceView({ data }: { data: EvidenceResponse }) {
               {supported.map((claim, index) => (
                 <li
                   key={`${claim.claim}-${index}`}
+                  id={claim.id ? `claim-${claim.id}` : `claim-${index}`}
                   className="text-sm text-paper"
                   data-testid="supported-claim"
+                  tabIndex={0}
                 >
                   <p>{claim.claim}</p>
                   <ClaimMeta claim={claim} />
@@ -163,7 +169,12 @@ export function EvidenceView({ data }: { data: EvidenceResponse }) {
             {unknown.length > 0 ? (
               <ul className="space-y-2 text-sm text-paper">
                 {unknown.map((claim, index) => (
-                  <li key={`${claim.claim}-${index}`} data-testid={`${claim.status}-claim`}>
+                  <li
+                    key={`${claim.claim}-${index}`}
+                    id={claim.id ? `claim-${claim.id}` : `claim-u-${index}`}
+                    data-testid={`${claim.status}-claim`}
+                    tabIndex={0}
+                  >
                     <span className="uppercase tracking-[0.14em] text-clay">{claim.status}</span>{" "}
                     {claim.claim}
                     <ClaimMeta claim={claim} />

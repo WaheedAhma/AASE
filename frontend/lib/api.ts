@@ -42,6 +42,7 @@ export type EvidenceSource = {
 };
 
 export type EvidenceClaim = {
+  id?: string;
   claim?: string;
   status?: string;
   source_ids?: string[];
@@ -104,6 +105,50 @@ export type RunEvent = {
   state_version: number;
   stage: string;
   running_spend_usd?: number;
+  agent_count?: number;
+  evidence_count?: number;
+  branch_progress?: { built: number; expected: number };
+};
+
+export type AgentSpecPayload = {
+  id: string;
+  role: string;
+  objective: string;
+  viewpoint?: string;
+};
+
+export type ArenaCandidate = {
+  id: string;
+  family: string;
+  status: string;
+  summary?: string;
+  critic: { defects?: { item?: string; defect?: string }[]; no_defect_record?: string | null }[];
+  pairwise: { wins: number; losses: number };
+  disagreement: boolean;
+  verification: { claim: string; status: string }[];
+  scores: Record<string, number>;
+};
+
+export type DecisionPack = {
+  run_id: string;
+  recommendation: string;
+  rationale: string[];
+  second_best: string | null;
+  expected_outcomes: {
+    branch: string;
+    summary: string;
+    impact?: number | null;
+    feasibility?: number | null;
+    risk?: number | null;
+    stability?: number | null;
+  }[];
+  evidence_refs: string[];
+  assumptions: string[];
+  risks: { title: string; severity: string; mitigation?: string | null }[];
+  unknowns: string[];
+  internal_consistency: ConsistencyBreakdown;
+  decision_flip_conditions: string[];
+  metadata: Record<string, unknown>;
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
@@ -137,13 +182,33 @@ export const api = {
   createRun: (body: Record<string, unknown>) =>
     request<Run>("/v1/runs", { method: "POST", body: JSON.stringify(body) }),
   getRun: (id: string) => request<Run>(`/v1/runs/${id}`),
-  cancelRun: (id: string) =>
-    request<Run>(`/v1/runs/${id}/cancel`, {
-      method: "POST",
-      body: JSON.stringify({ reason: "user_cancelled" }),
-    }),
   getEvidence: (runId: string) => request<EvidenceResponse>(`/v1/runs/${runId}/evidence`),
   getBranches: (runId: string) => request<BranchesResponse>(`/v1/runs/${runId}/branches`),
+  getAgents: (runId: string) =>
+    request<{ run_id: string; agents: AgentSpecPayload[]; agent_count: number }>(
+      `/v1/runs/${runId}/agents`,
+    ),
+  getCandidates: (runId: string) =>
+    request<{ run_id: string; candidates: ArenaCandidate[] }>(`/v1/runs/${runId}/candidates`),
+  getResult: (runId: string) => request<DecisionPack>(`/v1/runs/${runId}/result`),
+  getProgress: (runId: string) =>
+    request<{
+      run_id: string;
+      state: string;
+      agent_count: number;
+      evidence_count: number;
+      branch_progress: { built: number; expected: number };
+    }>(`/v1/runs/${runId}/progress`),
+  steerRun: (runId: string, note: string) =>
+    request<{ accepted: boolean; state: string }>(`/v1/runs/${runId}/steer`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+  cancelRun: (id: string, reason = "user_cancelled") =>
+    request<Run>(`/v1/runs/${id}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
   uploadSource: async (projectId: string, file: File, sourceClass: string) => {
     const body = new FormData();
     body.append("file", file);

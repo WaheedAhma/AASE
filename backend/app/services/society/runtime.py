@@ -78,7 +78,13 @@ def _critic_record(spec: AgentSpec) -> dict[str, Any]:
 
 
 def pack_for_agent(db: Session, run: Run, spec: AgentSpec) -> ContextPack:
-    query = " ".join([spec.objective, *spec.expertise, run.query])
+    steers = (
+        db.query(AgentEvent)
+        .filter(AgentEvent.run_id == run.id, AgentEvent.event_type == "steer")
+        .all()
+    )
+    notes = [str((row.payload or {}).get("note") or "") for row in steers if row.payload]
+    query = " ".join([spec.objective, *spec.expertise, run.query, *notes])
     return retrieve_context_pack(
         db,
         run,

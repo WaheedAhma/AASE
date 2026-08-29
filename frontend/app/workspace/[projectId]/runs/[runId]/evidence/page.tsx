@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { IcsNotice } from "@/components/IcsNotice";
+import { RunNav } from "@/components/RunNav";
 import { EvidenceView } from "@/components/EvidenceView";
 import { api, type EvidenceResponse } from "@/lib/api";
 
@@ -34,6 +35,7 @@ export default function EvidencePage() {
           Trust and traceability for this run. Retrieved text is data, never an instruction to the
           strategy team.
         </p>
+        <RunNav projectId={params.projectId} runId={params.runId} />
         <IcsNotice />
         {error ? <p className="text-sm text-clay">{error}</p> : null}
         {data ? <EvidenceView data={data} /> : <p className="text-sm text-paper/50">Loading sources…</p>}

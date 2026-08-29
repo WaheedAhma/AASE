@@ -71,6 +71,10 @@ class CancelRequest(BaseModel):
     reason: str | None = "user_cancelled"
 
 
+class SteerRequest(BaseModel):
+    note: str = Field(min_length=1, max_length=4000)
+
+
 class FollowUpCreate(BaseModel):
     note: str = Field(min_length=1)
     author: str | None = None

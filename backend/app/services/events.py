@@ -29,6 +29,12 @@ def emit(db: Session, run: Run, stage: str, extra: dict[str, Any] | None = None)
         "running_spend_usd": run.running_spend_usd,
         **(extra or {}),
     }
+    try:
+        from app.services.progress import run_progress
+
+        payload.update(run_progress(db, run))
+    except Exception:
+        pass
     with _lock:
         for mailbox in _subscribers[run.id]:
             mailbox.append(payload)

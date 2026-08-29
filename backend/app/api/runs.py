@@ -15,8 +15,13 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 from app.models import (
+    AgentEvent,
     AgentSpecRow,
+    Candidate,
+    Claim,
+    FinalOutput,
     FollowUp,
+    JudgeVote,
     OutcomeReportRow,
     ProblemSpecRow,
     Project,
@@ -29,6 +34,7 @@ from app.schemas.api import (
     OutcomeCreate,
     RunCreate,
     RunRead,
+    SteerRequest,
 )
 from app.schemas.contracts import ProblemSpec, SourcePolicy
 from app.services.budget import dry_run_allowed
@@ -36,6 +42,7 @@ from app.services.estimator import estimate_run
 from app.services.events import emit, subscribe, unsubscribe
 from app.services.lifecycle import apply_transition
 from app.services.pipeline import start_pipeline
+from app.services.progress import run_progress
 from app.services.state_machine import RunState, can_transition
 
 router = APIRouter(prefix="/v1", tags=["runs"])
@@ -160,7 +167,116 @@ def list_run_agents(run_id: UUID, db: Session = Depends(get_db)) -> dict[str, An
     if run is None:
         raise HTTPException(status_code=404, detail="run not found")
     rows = db.query(AgentSpecRow).filter(AgentSpecRow.run_id == str(run_id)).all()
-    return {"run_id": run.id, "agents": [row.payload for row in rows]}
+    return {
+        "run_id": run.id,
+        "agents": [row.payload for row in rows],
+        "agent_count": len(rows),
+    }
+
+
+@router.get("/runs/{run_id}/progress")
+def get_run_progress(run_id: UUID, db: Session = Depends(get_db)) -> dict[str, Any]:
+    run = db.get(Run, str(run_id))
+    if run is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    return {"run_id": run.id, "state": run.state, **run_progress(db, run)}
+
+
+STEER_OK = {
+    RunState.RESEARCHING,
+    RunState.FORMING_SOCIETY,
+    RunState.EXPLORING,
+    RunState.VERIFYING,
+}
+
+
+@router.post("/runs/{run_id}/steer")
+def steer_run(run_id: UUID, body: SteerRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    run = db.get(Run, str(run_id))
+    if run is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    current = RunState(run.state)
+    if current not in STEER_OK:
+        raise HTTPException(
+            status_code=409,
+            detail=f"cannot steer from state {current.value}",
+        )
+    db.add(
+        AgentEvent(
+            run_id=run.id,
+            agent_id="user",
+            event_type="steer",
+            payload={"note": body.note.strip(), "state": current.value},
+        )
+    )
+    emit(db, run, "steer", {"note": body.note.strip()})
+    db.flush()
+    return {"run_id": run.id, "accepted": True, "state": run.state}
+
+
+@router.get("/runs/{run_id}/candidates")
+def list_run_candidates(run_id: UUID, db: Session = Depends(get_db)) -> dict[str, Any]:
+    run = db.get(Run, str(run_id))
+    if run is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    rows = db.query(Candidate).filter(Candidate.run_id == str(run_id)).all()
+    critics = (
+        db.query(AgentEvent)
+        .filter(AgentEvent.run_id == str(run_id), AgentEvent.event_type == "critic")
+        .all()
+    )
+    votes = db.query(JudgeVote).filter(JudgeVote.run_id == str(run_id)).all()
+    claims = db.query(Claim).filter(Claim.run_id == str(run_id)).all()
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        defects = [ev.payload for ev in critics if (ev.payload or {}).get("candidate_id") == row.id]
+        wins = sum(1 for v in votes if v.winner_candidate_id == row.id)
+        losses = sum(1 for v in votes if v.loser_candidate_id == row.id)
+        body_claims = (row.body or {}).get("claims") or []
+        verification = []
+        for raw in body_claims:
+            text = str(raw.get("claim") or raw)
+            match = next(
+                (c.payload for c in claims if (c.payload or {}).get("claim") == text),
+                None,
+            )
+            verification.append(
+                {
+                    "claim": text,
+                    "status": (match or {}).get("status") or "unknown",
+                }
+            )
+        out.append(
+            {
+                "id": row.id,
+                "family": row.family,
+                "status": row.status,
+                "summary": (row.body or {}).get("summary"),
+                "critic": defects,
+                "pairwise": {"wins": wins, "losses": losses},
+                "disagreement": any((d.get("defects") or []) for d in defects)
+                or (wins > 0 and losses > 0),
+                "verification": verification or [{"claim": row.family, "status": "unknown"}],
+                "scores": {s.metric: s.value for s in row.scores} if row.scores else {},
+            }
+        )
+    return {"run_id": run.id, "candidates": out}
+
+
+@router.get("/runs/{run_id}/result")
+def get_run_result(run_id: UUID, db: Session = Depends(get_db)) -> dict[str, Any]:
+    run = db.get(Run, str(run_id))
+    if run is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    pack = (
+        db.query(FinalOutput)
+        .filter(FinalOutput.run_id == str(run_id))
+        .order_by(FinalOutput.created_at.desc())
+        .first()
+    )
+    if pack is None:
+        raise HTTPException(status_code=404, detail="decision pack not ready")
+    return pack.payload
 
 
 @router.post("/runs/{run_id}/cancel", response_model=RunRead)
@@ -265,6 +381,8 @@ async def stream_run_events(
                         "state": event.state,
                         "state_version": event.state_version,
                         "stage": event.stage,
+                        "running_spend_usd": run.running_spend_usd,
+                        **(event.payload or {}),
                     }
                 )
                 yield f"event: run\ndata: {data}\n\n"

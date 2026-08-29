@@ -11,9 +11,9 @@ Society → Explore → Critic → Tournament → Verify → Replay → Synthesi
 
 ## Status
 
-**Phase 0–5 (this repository cut):** runnable monorepo through trusted evidence, the agent society, the decision engine, and counterfactual replay (WorldState branches, repair-or-promote, Internal Consistency Score).
+**Phase 0–6 (this repository cut):** runnable monorepo through evidence, society, decision, replay, and the product UX (Live Run, Society, Scenario, Options, Evidence, Launch Report, steer/cancel).
 
-Later phases add the full Launch Report UI and remaining product UX.
+Later phases add observability hardening, full test matrix, and production-readiness work.
 
 ## Documentation
 

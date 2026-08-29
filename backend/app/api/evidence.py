@@ -51,5 +51,5 @@ def get_run_evidence(run_id: UUID, db: Session = Depends(get_db)) -> dict[str, A
             for row in sources
         ],
         "trusted_context_pack": pack.model_dump(mode="json"),
-        "claims": [row.payload for row in claims],
+        "claims": [{"id": row.id, **(row.payload or {})} for row in claims],
     }

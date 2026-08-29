@@ -1,3 +1,4 @@
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { BranchCard } from "@/lib/api";
 
 function Metric({ label, value }: { label: string; value: number | null | undefined }) {
@@ -15,7 +16,27 @@ export function ScenarioView({ branches }: { branches: BranchCard[] }) {
     (a, b) => order.indexOf(a.name) - order.indexOf(b.name) || a.name.localeCompare(b.name),
   );
   return (
-    <div className="grid gap-4 lg:grid-cols-3" data-testid="scenario-view">
+    <div className="space-y-6" data-testid="scenario-view">
+      {sorted.length > 0 ? (
+        <div className="h-48 rounded-2xl border border-white/10 p-3">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={sorted.map((row) => ({
+                name: row.name,
+                stability: row.outcome.stability ?? 0,
+                risk: row.outcome.risk ?? 0,
+              }))}
+            >
+              <XAxis dataKey="name" tick={{ fill: "#f4efe6", fontSize: 12 }} />
+              <YAxis tick={{ fill: "#f4efe6", fontSize: 12 }} />
+              <Tooltip />
+              <Bar dataKey="stability" fill="#7d9b76" name="Stability" />
+              <Bar dataKey="risk" fill="#c17b5a" name="Risk" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      ) : null}
+      <div className="grid gap-4 lg:grid-cols-3">
       {sorted.map((branch) => (
         <article
           key={branch.id}
@@ -39,6 +60,7 @@ export function ScenarioView({ branches }: { branches: BranchCard[] }) {
           </ul>
         </article>
       ))}
+      </div>
     </div>
   );
 }

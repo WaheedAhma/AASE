@@ -639,6 +639,8 @@ Task:
 When done: run the full build and test suite, fix any errors, then commit and push to GitHub on branch sprint/6.5-steering-cancellation-ux and open a PR.
 ```
 
+**Progress (Phase 6):** Sprints 6.1–6.5 are implemented together: Live Run (stage, team size, sources, branches, spend, confirm-cancel, optional steer), Society graph, Scenario/Candidate Arena, Evidence explorer with claim anchors, Launch Report as the completed-run default, GET /agents /candidates /result /progress, and POST /steer.
+
 ---
 
 ## Phase 7 — Scale & Hardening
@@ -779,11 +781,11 @@ When done: run the full build and full test suite (including load/chaos/security
 | 5 | 5.1 WorldState & branches | Implemented in this cut | Base/Optimistic/Adverse + GET /branches |
 | 5 | 5.2 Counterfactual replay | Implemented in this cut | REPLAYING loop, promote second-best |
 | 5 | 5.3 Ranking & ICS | Implemented in this cut | S(c), ICS explainer, calibration schema |
-| 6 | 6.1 Live run & Society view | Not started | |
-| 6 | 6.2 Scenario view & Candidate arena | Not started | |
-| 6 | 6.3 Evidence explorer | Not started | |
-| 6 | 6.4 Decision pack / Launch report | Not started | |
-| 6 | 6.5 Steering & cancellation UX | Not started | |
+| 6 | 6.1 Live run & Society view | Implemented in this cut | SSE progress + React Flow society |
+| 6 | 6.2 Scenario view & Candidate arena | Implemented in this cut | Branch cards + arena + Recharts |
+| 6 | 6.3 Evidence explorer | Implemented in this cut | Claim anchors, class/trust, freshness |
+| 6 | 6.4 Decision pack / Launch report | Implemented in this cut | GET /result + report layout |
+| 6 | 6.5 Steering & cancellation UX | Implemented in this cut | POST /steer + confirm-cancel |
 | 7 | 7.1 Observability & auditability | Not started | |
 | 7 | 7.2 Full testing suite | Not started | |
 | 7 | 7.3 Failure recovery & kill switch | Not started | |

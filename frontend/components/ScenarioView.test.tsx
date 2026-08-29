@@ -1,7 +1,16 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ScenarioView } from "./ScenarioView";
 import { IcsBreakdown } from "./IcsBreakdown";
+
+vi.mock("recharts", () => ({
+  ResponsiveContainer: () => <div data-testid="chart" />,
+  BarChart: () => null,
+  Bar: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+  Tooltip: () => null,
+}));
 
 const branches = [
   {
