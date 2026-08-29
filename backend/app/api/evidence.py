@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Claim, EvidenceSource, Run
 from app.services.retrieval import retrieve_context_pack
+from app.services.trust_gate import freshness_days, is_stale
 
 router = APIRouter(prefix="/v1/runs", tags=["evidence"])
 
@@ -43,6 +44,9 @@ def get_run_evidence(run_id: UUID, db: Session = Depends(get_db)) -> dict[str, A
                 "provenance": row.provenance,
                 "created_at": row.created_at.isoformat() if row.created_at else None,
                 "fingerprint_sha256": row.fingerprint_sha256,
+                "observed_at": row.observed_at.isoformat() if row.observed_at else None,
+                "freshness_days": freshness_days(row.observed_at),
+                "stale": is_stale(row.observed_at),
             }
             for row in sources
         ],

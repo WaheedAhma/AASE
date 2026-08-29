@@ -25,6 +25,9 @@ const withTrusted: EvidenceResponse = {
       provenance: { page: 1 },
       created_at: "2026-08-29T10:00:00Z",
       fingerprint_sha256: "abc",
+      observed_at: "2026-08-29T10:00:00Z",
+      freshness_days: 0,
+      stale: false,
     },
   ],
   claims: [],
@@ -43,5 +46,31 @@ describe("EvidenceView", () => {
     expect(screen.getByText(/Public pricing page/)).toBeInTheDocument();
     expect(screen.getByText(/19 EUR per seat/)).toBeInTheDocument();
     expect(screen.getByText(/Unknown \/ Contradicted/)).toBeInTheDocument();
+  });
+
+  it("keeps quarantined sources out of the trusted list", () => {
+    render(
+      <EvidenceView
+        data={{
+          ...withTrusted,
+          sources: [
+            ...withTrusted.sources,
+            {
+              id: "q-1",
+              uri: "https://blog.example/x",
+              title: "Random blog",
+              source_class: "unknown_web",
+              trust_status: "quarantined",
+              snapshot_version: "snap-1",
+              content: "Uncorroborated web note.",
+              provenance: {},
+              created_at: "2026-08-29T10:00:00Z",
+              fingerprint_sha256: "def",
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByTestId("quarantined-sources")).toHaveTextContent("Random blog");
   });
 });

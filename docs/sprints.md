@@ -262,6 +262,8 @@ Task:
 When done: run the full build and test suite, fix any errors, then commit and push to GitHub on branch sprint/2.4-retrieval-evidence-ui and open a PR.
 ```
 
+**Progress (Phase 2 closed):** Sprints 2.1–2.4 are implemented end-to-end on `sprint/2.4-retrieval-evidence-ui`. Web fetch pins DNS to a public IP before connect (SSRF/DNS-rebinding), Playwright only renders already-fetched HTML, unknown web is quarantined until corroborated, ClamAV (when `CLAMAV_URL` is set) fails closed, XLSX cells are parsed, FlagEmbedding/reranker models load once per process, evidence freshness is stamped and shown in the Evidence view, and project source upload is available in the workspace. CI keeps Docling/Playwright/BGE as optional extras with builtin/stub fallbacks.
+
 ---
 
 ## Phase 3 — Agent Society

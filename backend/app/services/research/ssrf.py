@@ -1,4 +1,4 @@
-"""SSRF controls: scheme, private address, DNS-rebinding checks. Master doc §20."""
+"""SSRF controls: scheme, private address, DNS pinning. Master doc §20."""
 
 from __future__ import annotations
 
@@ -27,12 +27,10 @@ class UnsafeUrl(ValueError):
 def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
         return True
-    if ip.is_unspecified or ip.is_multicast:
+    if ip.is_unspecified:
         return True
     if isinstance(ip, ipaddress.IPv4Address):
         if ip in LINK_LOCAL_V4 or ip == METADATA_V4:
-            return True
-        if ip.is_reserved or ip.is_unspecified:
             return True
     if isinstance(ip, ipaddress.IPv6Address):
         mapped = ip.ipv4_mapped
@@ -55,6 +53,35 @@ def resolve_host_ips(hostname: str) -> list[str]:
     return sorted(set(results))
 
 
+def public_ips_for_host(hostname: str) -> list[str]:
+    """Resolve hostname (or validate a literal IP) and return only public addresses."""
+    host = hostname.strip().lower().rstrip(".")
+    if not host:
+        raise UnsafeUrl("URL is missing a host")
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        if _is_blocked_ip(literal):
+            raise UnsafeUrl("literal IP is not publicly routable")
+        return [str(literal)]
+    public: list[str] = []
+    for addr in resolve_host_ips(host):
+        ip = ipaddress.ip_address(addr)
+        if _is_blocked_ip(ip):
+            raise UnsafeUrl("resolved address is not publicly routable")
+        public.append(str(ip))
+    if not public:
+        raise UnsafeUrl("no publicly routable addresses")
+    return public
+
+
+def pinned_connect_host(host: str) -> str:
+    """Map a TCP host to a single pre-checked IP so httpx cannot re-resolve DNS."""
+    return public_ips_for_host(host)[0]
+
+
 def assert_public_url(url: str) -> str:
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"}:
@@ -66,14 +93,5 @@ def assert_public_url(url: str) -> str:
         raise UnsafeUrl("host is not allowed")
     if parsed.username or parsed.password:
         raise UnsafeUrl("URLs with credentials are not allowed")
-    try:
-        literal = ipaddress.ip_address(host)
-    except ValueError:
-        literal = None
-    if literal is not None and _is_blocked_ip(literal):
-        raise UnsafeUrl("literal IP is not publicly routable")
-    for addr in resolve_host_ips(host):
-        ip = ipaddress.ip_address(addr)
-        if _is_blocked_ip(ip):
-            raise UnsafeUrl("resolved address is not publicly routable")
+    public_ips_for_host(host)
     return url

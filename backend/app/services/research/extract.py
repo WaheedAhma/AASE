@@ -1,8 +1,10 @@
-"""Main-text extraction: trafilatura first, Playwright only as JS fallback."""
+"""Main-text extraction: trafilatura first, Playwright on already-fetched HTML only."""
 
 from __future__ import annotations
 
 from typing import Any
+
+from app.config import settings
 
 MIN_TEXT_CHARS = 80
 
@@ -24,8 +26,9 @@ def _naive_extract(html: str) -> str:
     return " ".join(cleaned.split())
 
 
-def _playwright_html(url: str) -> str | None:
-    if not __import__("app.config", fromlist=["settings"]).settings.aase_playwright_fallback:
+def _playwright_from_html(html: str) -> str | None:
+    """Render JS in already-fetched markup. Never navigates a URL (avoids DNS rebinding)."""
+    if not settings.aase_playwright_fallback:
         return None
     try:
         from playwright.sync_api import sync_playwright
@@ -35,10 +38,10 @@ def _playwright_html(url: str) -> str | None:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
             page = browser.new_page()
-            page.goto(url, wait_until="domcontentloaded", timeout=15_000)
-            html = page.content()
+            page.set_content(html, wait_until="domcontentloaded", timeout=15_000)
+            rendered = page.content()
             browser.close()
-            return str(html)
+            return str(rendered)
     except Exception:
         return None
 
@@ -54,7 +57,7 @@ class ExtractTool:
         text = _trafilatura_extract(html, url)
         used = "trafilatura"
         if len(text) < MIN_TEXT_CHARS and allow_playwright:
-            rendered = _playwright_html(url)
+            rendered = _playwright_from_html(html)
             if rendered:
                 text = _trafilatura_extract(rendered, url) or _naive_extract(rendered)
                 used = "playwright"

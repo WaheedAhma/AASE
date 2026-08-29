@@ -99,5 +99,13 @@ services:
     depends_on:
       - valkey
 
+  clamav:
+    profiles: ["security"]
+    image: clamav/clamav:latest
+    container_name: aase-clamav
+    restart: unless-stopped
+    ports:
+      - "3310:3310"
+
 volumes:
   aase_pgdata:

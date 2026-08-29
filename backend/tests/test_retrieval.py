@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from app.models import EvidenceSource, Project, RawCandidateEvidence, Run
 from app.schemas.contracts import ProblemSpec
 from app.services.research.stage import run_research_stage
@@ -66,6 +67,32 @@ def test_hybrid_ranks_relevant_trusted_chunk(session: Session) -> None:
     assert all(chunk.role == "evidence" for chunk in pack.chunks)
 
 
+def test_flag_embedding_model_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+    import types
+
+    from app.services.retrieval import embeddings as emb
+
+    created = {"n": 0}
+
+    class DummyModel:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            created["n"] += 1
+
+        def encode(self, texts: list[str]) -> dict[str, list[list[float]]]:
+            return {"dense_vecs": [[0.1] * 8 for _ in texts]}
+
+    fake = types.ModuleType("FlagEmbedding")
+    fake.BGEM3FlagModel = DummyModel  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "FlagEmbedding", fake)
+    emb._bge_m3_model.cache_clear()
+    backend = emb.FlagEmbeddingBackend()
+    backend.embed(["alpha"])
+    backend.embed(["beta"])
+    assert created["n"] == 1
+    emb._bge_m3_model.cache_clear()
+
+
 def test_cosine_and_rerank_stub() -> None:
     vec = get_embedder().embed(["alpha beta"])[0]
     assert cosine(vec, vec) > 0.9
@@ -126,6 +153,8 @@ def test_evidence_api_and_upload_run(client: TestClient, session: Session) -> No
     trusted = [row for row in payload["sources"] if row["trust_status"] == "trusted"]
     assert trusted
     assert "12B EUR" in trusted[0]["content"]
+    assert "freshness_days" in trusted[0]
+    assert trusted[0]["stale"] is False
     pack = payload["trusted_context_pack"]
     assert pack["chunks"]
     assert pack["chunks"][0]["role"] == "evidence"

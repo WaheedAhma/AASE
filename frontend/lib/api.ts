@@ -36,6 +36,9 @@ export type EvidenceSource = {
   provenance: Record<string, unknown>;
   created_at: string | null;
   fingerprint_sha256: string | null;
+  observed_at?: string | null;
+  freshness_days?: number | null;
+  stale?: boolean;
 };
 
 export type EvidenceClaim = {
@@ -96,5 +99,25 @@ export const api = {
       body: JSON.stringify({ reason: "user_cancelled" }),
     }),
   getEvidence: (runId: string) => request<EvidenceResponse>(`/v1/runs/${runId}/evidence`),
+  uploadSource: async (projectId: string, file: File, sourceClass: string) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("source_class", sourceClass);
+    const response = await fetch(`${API_BASE}/v1/projects/${projectId}/sources`, {
+      method: "POST",
+      body,
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(detail || `${response.status} ${response.statusText}`);
+    }
+    return (await response.json()) as {
+      id: string;
+      filename: string | null;
+      staged_chunks: number;
+      source_class: string;
+    };
+  },
   eventsUrl: (runId: string) => `${API_BASE}/v1/runs/${runId}/events`,
 };

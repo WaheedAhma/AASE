@@ -5,18 +5,28 @@ import pytest
 from app.services.research.extract import ExtractTool
 from app.services.research.fetch import FetchError, FetchTool
 from app.services.research.search import SearchTool
-from app.services.research.ssrf import UnsafeUrl, assert_public_url
+from app.services.research.source_class import classify_web_url
+from app.services.research.ssrf import UnsafeUrl, assert_public_url, pinned_connect_host
 
 
 def test_ssrf_blocks_loopback_and_link_local() -> None:
     with pytest.raises(UnsafeUrl):
         assert_public_url("http://127.0.0.1/secret")
     with pytest.raises(UnsafeUrl):
+        pinned_connect_host("127.0.0.1")
+    with pytest.raises(UnsafeUrl):
         assert_public_url("http://169.254.169.254/latest/meta-data")
     with pytest.raises(UnsafeUrl):
         assert_public_url("file:///etc/passwd")
     with pytest.raises(UnsafeUrl):
         assert_public_url("http://user:pass@example.com/")
+
+
+def test_classify_web_url() -> None:
+    assert classify_web_url("https://www.fda.gov/label") == "primary_official"
+    assert classify_web_url("https://en.wikipedia.org/wiki/X") == "secondary"
+    assert classify_web_url("https://reddit.com/r/x") == "community_social"
+    assert classify_web_url("https://random.example/post") == "unknown_web"
 
 
 def test_fetch_rejects_auth_gated(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -68,6 +78,23 @@ def test_search_parses_searxng_json() -> None:
     ).search("launch germany")
     assert len(hits) == 2
     assert hits[0].url.endswith("/a")
+
+
+def test_extract_playwright_uses_fetched_html(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.services.research.extract.settings.aase_playwright_fallback", True)
+
+    def fake_playwright(html: str) -> str:
+        assert "client-only" in html
+        return "<html><body><p>Rendered after JS hydrate of the launch beta plan.</p></body></html>"
+
+    monkeypatch.setattr("app.services.research.extract._playwright_from_html", fake_playwright)
+    text, meta = ExtractTool().extract(
+        "<html><body><div id='app'>client-only</div></body></html>",
+        url="https://example.com/app",
+        allow_playwright=True,
+    )
+    assert "launch beta plan" in text
+    assert meta["provenance"]["extractor"] == "playwright"
 
 
 def test_extract_main_text_with_provenance() -> None:

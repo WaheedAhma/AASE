@@ -6,6 +6,37 @@ function classLabel(value: string): string {
   return value.replaceAll("_", " ");
 }
 
+function Freshness({ source }: { source: EvidenceSource }) {
+  const when = source.observed_at || source.created_at;
+  const stale = source.stale ? " · marked stale" : "";
+  const days =
+    source.freshness_days === null || source.freshness_days === undefined
+      ? "unknown"
+      : `${source.freshness_days}d old`;
+  return (
+    <p className="mt-2 text-xs text-paper/40">
+      Freshness {when ? new Date(when).toLocaleString() : "unknown"} · {days}
+      {stale} · snapshot {source.snapshot_version ?? "—"}
+    </p>
+  );
+}
+
+function SourceCard({ source, tone }: { source: EvidenceSource; tone: "trusted" | "held" }) {
+  const border = tone === "trusted" ? "border-sage/30" : "border-clay/30";
+  return (
+    <li className={`rounded-xl border ${border} bg-ink-900/60 p-4`}>
+      <p className="text-sm text-paper">{source.title || source.uri || "Untitled source"}</p>
+      <p className="mt-1 text-xs uppercase tracking-[0.16em] text-sage">
+        {classLabel(source.source_class)} · {source.trust_status}
+      </p>
+      <p className="mt-3 whitespace-pre-wrap text-sm text-paper/70">
+        {(source.content || "").slice(0, 600)}
+      </p>
+      <Freshness source={source} />
+    </li>
+  );
+}
+
 function TrustedList({ sources }: { sources: EvidenceSource[] }) {
   if (sources.length === 0) {
     return (
@@ -18,19 +49,7 @@ function TrustedList({ sources }: { sources: EvidenceSource[] }) {
   return (
     <ul className="space-y-4">
       {sources.map((source) => (
-        <li key={source.id} className="rounded-xl border border-sage/30 bg-ink-900/60 p-4">
-          <p className="text-sm text-paper">{source.title || source.uri || "Untitled source"}</p>
-          <p className="mt-1 text-xs uppercase tracking-[0.16em] text-sage">
-            {classLabel(source.source_class)} · trusted
-          </p>
-          <p className="mt-3 whitespace-pre-wrap text-sm text-paper/70">
-            {(source.content || "").slice(0, 600)}
-          </p>
-          <p className="mt-2 text-xs text-paper/40">
-            Freshness {source.created_at ? new Date(source.created_at).toLocaleString() : "unknown"} ·
-            snapshot {source.snapshot_version ?? "—"}
-          </p>
-        </li>
+        <SourceCard key={source.id} source={source} tone="trusted" />
       ))}
     </ul>
   );
@@ -38,8 +57,13 @@ function TrustedList({ sources }: { sources: EvidenceSource[] }) {
 
 export function EvidenceView({ data }: { data: EvidenceResponse }) {
   const trusted = data.sources.filter((row) => row.trust_status === "trusted");
+  const held = data.sources.filter(
+    (row) => row.trust_status === "quarantined" || row.trust_status === "rejected",
+  );
   const claims = data.claims;
-  const unknown = claims.filter((claim) => claim.status === "unknown" || claim.status === "contradicted");
+  const unknown = claims.filter(
+    (claim) => claim.status === "unknown" || claim.status === "contradicted",
+  );
   const supported = claims.filter((claim) => claim.status === "supported");
 
   return (
@@ -74,22 +98,34 @@ export function EvidenceView({ data }: { data: EvidenceResponse }) {
       >
         <h2 className="font-serif text-2xl text-clay">Unknown / Contradicted</h2>
         <p className="mt-2 text-sm text-paper/60">
-          Kept separate on purpose. Quarantined files never mix into the trusted list.
+          Kept separate on purpose. Quarantined and rejected files never mix into the trusted list
+          or into agent context packs.
         </p>
-        {unknown.length === 0 ? (
+        {unknown.length === 0 && held.length === 0 ? (
           <p className="mt-4 text-sm text-paper/50">
-            Nothing is marked unknown or contradicted in this run. That is not a success score — it
-            only means claim checking has not run yet.
+            Nothing is marked unknown, contradicted, or quarantined in this run. That is not a
+            success score — it only means claim checking has not run yet.
           </p>
         ) : (
-          <ul className="mt-4 space-y-2 text-sm text-paper">
-            {unknown.map((claim, index) => (
-              <li key={`${claim.claim}-${index}`}>
-                <span className="uppercase tracking-[0.14em] text-clay">{claim.status}</span>{" "}
-                {claim.claim}
-              </li>
-            ))}
-          </ul>
+          <div className="mt-4 space-y-4">
+            {unknown.length > 0 ? (
+              <ul className="space-y-2 text-sm text-paper">
+                {unknown.map((claim, index) => (
+                  <li key={`${claim.claim}-${index}`}>
+                    <span className="uppercase tracking-[0.14em] text-clay">{claim.status}</span>{" "}
+                    {claim.claim}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {held.length > 0 ? (
+              <ul className="space-y-4" data-testid="quarantined-sources">
+                {held.map((source) => (
+                  <SourceCard key={source.id} source={source} tone="held" />
+                ))}
+              </ul>
+            ) : null}
+          </div>
         )}
       </section>
     </div>

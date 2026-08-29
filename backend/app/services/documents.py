@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import csv
 import io
+import tempfile
 import zipfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
@@ -39,7 +41,12 @@ ALLOWED_MIME = {
     "image/png",
     "image/jpeg",
     "image/webp",
+    "application/octet-stream",
 }
+
+
+def _local_tag(tag: str) -> str:
+    return tag.split("}")[-1]
 
 
 @dataclass(frozen=True)
@@ -81,20 +88,60 @@ def _pptx_text(data: bytes) -> str:
     return "\n".join(texts)
 
 
+def _shared_strings(zf: zipfile.ZipFile) -> list[str]:
+    if "xl/sharedStrings.xml" not in zf.namelist():
+        return []
+    root = ElementTree.fromstring(zf.read("xl/sharedStrings.xml"))
+    shared: list[str] = []
+    for si in root.iter():
+        if _local_tag(si.tag) != "si":
+            continue
+        shared.append(
+            "".join(t.text or "" for t in si.iter() if _local_tag(t.tag) == "t")
+        )
+    return shared
+
+
+def _xlsx_cell_text(cell: ElementTree.Element, shared: list[str]) -> str:
+    kind = cell.get("t")
+    if kind == "s":
+        node = next((c for c in cell if _local_tag(c.tag) == "v"), None)
+        if node is None or node.text is None:
+            return ""
+        try:
+            idx = int(node.text)
+        except ValueError:
+            return ""
+        if 0 <= idx < len(shared):
+            return shared[idx]
+        return ""
+    if kind == "inlineStr":
+        return "".join(t.text or "" for t in cell.iter() if _local_tag(t.tag) == "t")
+    node = next((c for c in cell if _local_tag(c.tag) == "v"), None)
+    return (node.text or "").strip() if node is not None else ""
+
+
 def _xlsx_text(data: bytes) -> str:
-    texts: list[str] = []
+    rows_out: list[str] = []
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        shared: list[str] = []
-        if "xl/sharedStrings.xml" in zf.namelist():
-            root = ElementTree.fromstring(zf.read("xl/sharedStrings.xml"))
-            ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-            for si in root.findall("m:si", ns):
-                shared.append("".join(t.text or "" for t in si.findall(".//m:t", ns)))
-        for name in zf.namelist():
-            if name.startswith("xl/worksheets/sheet") and name.endswith(".xml"):
-                root = ElementTree.fromstring(zf.read(name))
-                texts.extend(shared)
-    return "\n".join(t for t in texts if t)
+        shared = _shared_strings(zf)
+        sheets = sorted(
+            n for n in zf.namelist() if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")
+        )
+        for name in sheets:
+            root = ElementTree.fromstring(zf.read(name))
+            for row in root.iter():
+                if _local_tag(row.tag) != "row":
+                    continue
+                values = [
+                    _xlsx_cell_text(cell, shared)
+                    for cell in row
+                    if _local_tag(cell.tag) == "c"
+                ]
+                line = " | ".join(v for v in values if v)
+                if line:
+                    rows_out.append(line)
+    return "\n".join(rows_out)
 
 
 def _csv_text(data: bytes) -> str:
@@ -109,30 +156,29 @@ def _docling_chunks(data: bytes, filename: str, mime: str) -> list[ParsedChunk] 
         from docling.document_converter import DocumentConverter
     except ImportError:
         return None
+    suffix = _ext(filename) or ".bin"
+    tmp_path: Path | None = None
     try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as handle:
+            handle.write(data)
+            tmp_path = Path(handle.name)
         converter = DocumentConverter()
-        result = converter.convert_string(data.decode("utf-8", errors="replace"))
-        text = str(getattr(result, "document", result))
+        converted = converter.convert(str(tmp_path))
+        document = getattr(converted, "document", converted)
+        if hasattr(document, "export_to_markdown"):
+            text = document.export_to_markdown()
+        else:
+            text = str(document)
     except Exception:
-        try:
-            import tempfile
-            from pathlib import Path
-
-            suffix = _ext(filename) or ".bin"
-            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as handle:
-                handle.write(data)
-                tmp = Path(handle.name)
-            converter = DocumentConverter()
-            converted = converter.convert(str(tmp))
-            tmp.unlink(missing_ok=True)
-            text = converted.document.export_to_markdown()
-        except Exception:
-            return None
-    if not text.strip():
+        return None
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+    if not str(text).strip():
         return None
     return [
         ParsedChunk(
-            text=text.strip(),
+            text=str(text).strip(),
             provenance={
                 "parser": "docling",
                 "filename": filename,
@@ -174,7 +220,6 @@ class DocumentParser:
             section = "table"
         elif ext == ".pdf":
             text = data.decode("latin-1", errors="ignore")
-            # Keep a bounded extract so tests can seed PDF-like bytes with ASCII text.
             text = "".join(ch if ch.isprintable() or ch in "\n\t" else " " for ch in text)
             text = " ".join(text.split())
         elif ext in {".png", ".jpg", ".jpeg", ".webp"}:

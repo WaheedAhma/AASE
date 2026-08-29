@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Shell } from "@/components/Shell";
+import { SourceUpload } from "@/components/SourceUpload";
 import { api, type Project, type Run } from "@/lib/api";
 
 export default function ProjectWorkspacePage() {
@@ -60,6 +61,7 @@ export default function ProjectWorkspacePage() {
             </li>
           ) : null}
         </ul>
+        <SourceUpload projectId={projectId} />
       </div>
     </Shell>
   );

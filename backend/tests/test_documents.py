@@ -84,6 +84,29 @@ def test_upload_parse_staging_flow(client: TestClient, session: Session) -> None
     assert listed[0]["filename"] == "facts.txt"
 
 
+def test_xlsx_reads_cell_values_not_shared_table() -> None:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "xl/worksheets/sheet1.xml",
+            (
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                "<sheetData><row r='1'>"
+                "<c r='A1'><v>42</v></c>"
+                "<c r='B1' t='inlineStr'><is><t>Hamburg launch</t></is></c>"
+                "</row></sheetData></worksheet>"
+            ),
+        )
+    chunks = DocumentParser().parse(
+        buf.getvalue(),
+        filename="grid.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    assert chunks
+    assert "42" in chunks[0].text
+    assert "Hamburg launch" in chunks[0].text
+
+
 def test_upload_rejects_bad_extension(client: TestClient) -> None:
     project_id = client.post("/v1/projects", json={"name": "Bad file"}).json()["id"]
     response = client.post(

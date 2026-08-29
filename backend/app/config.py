@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     aase_embedding_dims: int = 32
     aase_search_result_limit: int = 5
     aase_pipeline_sync: bool = False
+    aase_evidence_stale_days: int = 365
 
     # Runtime price table used by the dry-run estimator (USD per 1M tokens).
     # Overridden at runtime if LiteLLM exposes live prices; never hard-code

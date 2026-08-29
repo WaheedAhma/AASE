@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models import EvidenceSource, Run
@@ -9,6 +10,10 @@ from app.schemas.contracts import ContextPack, EvidenceChunk
 from app.services.events import emit
 from app.services.retrieval.embeddings import cosine, get_embedder, get_reranker
 from app.services.trust_gate import to_evidence_chunk
+
+
+def _vector_literal(values: list[float]) -> str:
+    return "[" + ",".join(str(float(v)) for v in values) + "]"
 
 
 def index_trusted_chunks(db: Session, run: Run) -> int:
@@ -26,8 +31,20 @@ def index_trusted_chunks(db: Session, run: Run) -> int:
         emit(db, run, "evidence", {"indexed": 0, "snapshot_version": run.snapshot_version})
         return 0
     vectors = embedder.embed(texts)
+    bind = db.get_bind()
     for row, vector in zip(trusted, vectors, strict=True):
         row.embedding = vector
+        if bind.dialect.name == "postgresql":
+            try:
+                db.execute(
+                    text(
+                        "UPDATE evidence_sources SET embedding_vec = CAST(:vec AS vector) "
+                        "WHERE id = :id"
+                    ),
+                    {"vec": _vector_literal(vector), "id": row.id},
+                )
+            except Exception:
+                pass
     emit(
         db,
         run,
@@ -44,6 +61,31 @@ def _fts_score(query: str, text: str) -> float:
     hay = text.lower()
     hits = sum(1 for token in tokens if token in hay)
     return hits / len(tokens)
+
+
+def _postgres_fts_scores(db: Session, run: Run, query: str) -> dict[str, float]:
+    if db.get_bind().dialect.name != "postgresql" or not query.strip():
+        return {}
+    try:
+        result = db.execute(
+            text(
+                """
+                SELECT id,
+                       ts_rank_cd(
+                           to_tsvector('english', coalesce(content, '')),
+                           websearch_to_tsquery('english', :q)
+                       ) AS rank
+                FROM evidence_sources
+                WHERE run_id = :run_id
+                  AND trust_status = 'trusted'
+                  AND snapshot_version IS NOT DISTINCT FROM :snap
+                """
+            ),
+            {"q": query, "run_id": run.id, "snap": run.snapshot_version},
+        )
+        return {str(row[0]): float(row[1] or 0.0) for row in result}
+    except Exception:
+        return {}
 
 
 def retrieve_context_pack(
@@ -66,10 +108,14 @@ def retrieve_context_pack(
     )
     embedder = get_embedder()
     query_vec = embedder.embed([query])[0]
+    fts_sql = _postgres_fts_scores(db, run, query)
     scored: list[tuple[float, EvidenceSource]] = []
     for row in trusted:
         vec = row.embedding or []
-        hybrid = 0.5 * cosine(query_vec, vec) + 0.5 * _fts_score(query, row.content or "")
+        lexical = fts_sql.get(row.id, _fts_score(query, row.content or ""))
+        if row.id in fts_sql:
+            lexical = min(1.0, lexical * 8.0)
+        hybrid = 0.5 * cosine(query_vec, vec) + 0.5 * lexical
         scored.append((hybrid, row))
     scored.sort(key=lambda item: item[0], reverse=True)
     shortlisted = [row for _score, row in scored[: max(limit * 2, limit)]]

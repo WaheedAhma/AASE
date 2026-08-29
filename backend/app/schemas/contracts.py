@@ -73,6 +73,8 @@ class EvidenceChunk(BaseModel):
     provenance: dict[str, Any] = Field(default_factory=dict)
     title: str | None = None
     created_at: datetime | None = None
+    observed_at: datetime | None = None
+    freshness_days: int | None = None
 
 
 class ContextPack(BaseModel):

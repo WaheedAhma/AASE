@@ -1,7 +1,8 @@
-"""Embedding backends — FlagEmbedding when configured, hash stub for CI."""
+"""Embedding backends — FlagEmbedding models are loaded once per process."""
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import math
 from typing import Protocol
@@ -49,14 +50,30 @@ class StubRerankBackend:
         return scores
 
 
+@functools.lru_cache(maxsize=1)
+def _bge_m3_model() -> object:
+    from FlagEmbedding import BGEM3FlagModel
+
+    return BGEM3FlagModel("BAAI/bge-m3", use_fp16=True)
+
+
+@functools.lru_cache(maxsize=1)
+def _bge_reranker() -> object:
+    from FlagEmbedding import FlagReranker
+
+    return FlagReranker("BAAI/bge-reranker-v2-m3", use_fp16=True)
+
+
 class FlagEmbeddingBackend:
     def embed(self, texts: list[str]) -> list[list[float]]:
         try:
-            from FlagEmbedding import BGEM3FlagModel
+            model = _bge_m3_model()
         except ImportError:
             return StubEmbeddingBackend().embed(texts)
-        model = BGEM3FlagModel("BAAI/bge-m3", use_fp16=True)
-        output = model.encode(texts)
+        encode = getattr(model, "encode", None)
+        if encode is None:
+            return StubEmbeddingBackend().embed(texts)
+        output = encode(texts)
         dense = output.get("dense_vecs") if isinstance(output, dict) else output
         if dense is None:
             return StubEmbeddingBackend().embed(texts)
@@ -66,12 +83,14 @@ class FlagEmbeddingBackend:
 class FlagRerankBackend:
     def rerank(self, query: str, texts: list[str]) -> list[float]:
         try:
-            from FlagEmbedding import FlagReranker
+            reranker = _bge_reranker()
         except ImportError:
             return StubRerankBackend().rerank(query, texts)
-        reranker = FlagReranker("BAAI/bge-reranker-v2-m3", use_fp16=True)
+        compute = getattr(reranker, "compute_score", None)
+        if compute is None:
+            return StubRerankBackend().rerank(query, texts)
         pairs = [[query, text] for text in texts]
-        scores = reranker.compute_score(pairs, normalize=True)
+        scores = compute(pairs, normalize=True)
         if isinstance(scores, float):
             return [float(scores)]
         return [float(s) for s in scores]

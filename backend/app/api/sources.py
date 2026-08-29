@@ -13,10 +13,11 @@ from app.config import settings
 from app.db import get_db
 from app.models import Project, ProjectSource, RawCandidateEvidence
 from app.services.blobstore import default_blob_store
-from app.services.clamav import MalwareDetected, scan_bytes
+from app.services.clamav import MalwareDetected, ScanUnavailable, scan_bytes
 from app.services.documents import ALLOWED_EXTENSIONS, ALLOWED_MIME, DocumentParser
 from app.services.research.extract import ExtractTool
 from app.services.research.fetch import FetchError, FetchTool
+from app.services.research.source_class import classify_web_url
 from app.services.research.ssrf import UnsafeUrl
 from app.services.trust_gate.canonical import sha256_text
 
@@ -99,12 +100,14 @@ async def add_project_source(
         if len(data) > settings.aase_max_upload_bytes:
             raise HTTPException(status_code=413, detail="file too large")
         mime = file.content_type or "application/octet-stream"
-        if mime not in ALLOWED_MIME and ext not in ALLOWED_EXTENSIONS:
+        if mime not in ALLOWED_MIME:
             raise HTTPException(status_code=415, detail="unsupported media type")
         try:
             scan_bytes(data, filename)
         except MalwareDetected as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except ScanUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         key = blob.put(data, filename=filename, content_type=mime)
         source = ProjectSource(
             id=str(uuid4()),
@@ -144,7 +147,12 @@ async def add_project_source(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     html = result.body.decode("utf-8", errors="replace")
     text, meta = extract.extract(html, url=str(result.url))
-    class_for_url = source_class if source_class != "uploaded_document" else "unknown_web"
+    provenance = dict(meta.get("provenance") or {})
+    if result.last_modified:
+        provenance["http_last_modified"] = result.last_modified
+    class_for_url = (
+        source_class if source_class != "uploaded_document" else classify_web_url(str(result.url))
+    )
     source = ProjectSource(
         id=str(uuid4()),
         project_id=str(project_id),
@@ -159,7 +167,7 @@ async def add_project_source(
     db.flush()
     chunk = type("C", (), {})()
     chunk.text = text
-    chunk.provenance = dict(meta.get("provenance") or {})
+    chunk.provenance = provenance
     chunk.mime = result.content_type
     chunk.title = str(meta.get("title") or url)
     rows = _stage_chunks(

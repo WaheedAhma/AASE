@@ -15,6 +15,7 @@ from app.services.research.extract import ExtractTool
 from app.services.research.fetch import FetchError, FetchTool
 from app.services.research.robots import robots_allowed
 from app.services.research.search import SearchTool
+from app.services.research.source_class import classify_web_url
 from app.services.research.ssrf import UnsafeUrl
 
 
@@ -125,16 +126,19 @@ def run_research_stage(
                 text, meta = extract.extract(html, url=str(result.url))
                 if not text.strip():
                     continue
+                provenance = dict(meta.get("provenance") or {}) | {"snippet": hit.snippet}
+                if result.last_modified:
+                    provenance["http_last_modified"] = result.last_modified
                 _persist_candidate(
                     db,
                     project_id=run.project_id,
                     run_id=run.id,
                     uri=str(result.url),
-                    source_class="unknown_web",
+                    source_class=classify_web_url(str(result.url)),
                     mime=result.content_type,
                     title=str(meta.get("title") or hit.title),
                     text=text,
-                    provenance=dict(meta.get("provenance") or {}) | {"snippet": hit.snippet},
+                    provenance=provenance,
                     http_status=result.status_code,
                     robots_ok=True,
                 )

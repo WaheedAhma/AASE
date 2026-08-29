@@ -71,6 +71,37 @@ def test_secret_is_rejected_and_redacted(session: Session) -> None:
     assert "[REDACTED_SECRET]" in (row.content or "")
 
 
+def test_unknown_web_is_quarantined_until_corroborated(session: Session) -> None:
+    project = Project(name="gate")
+    session.add(project)
+    session.flush()
+    run = Run(
+        project_id=project.id,
+        query="Should we launch?",
+        mode="combined",
+        profile="fast",
+        state="RESEARCHING",
+    )
+    session.add(run)
+    session.flush()
+    session.add(
+        RawCandidateEvidence(
+            project_id=project.id,
+            run_id=run.id,
+            uri="https://random-blog.example/post",
+            source_class="unknown_web",
+            text="A blogger thinks the German TAM is huge this year.",
+            provenance={"page": 1},
+        )
+    )
+    session.commit()
+    run_trust_gate(session, run)
+    session.commit()
+    row = session.query(EvidenceSource).one()
+    assert row.trust_status == "quarantined"
+    assert run.snapshot_version
+
+
 def test_duplicate_is_deduplicated(session: Session) -> None:
     _project_id, run_id = _seed(session, "The same market note appears twice in research.")
     run = session.get(Run, run_id)
