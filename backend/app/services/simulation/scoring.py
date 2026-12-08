@@ -23,6 +23,7 @@ from app.schemas.contracts import (
     RunMetadata,
     ScenarioOutcome,
 )
+from app.services.decision.plain_report import enrich_pack_plain
 from app.services.events import emit
 
 DEFAULT_WEIGHTS: dict[str, float] = {
@@ -300,6 +301,7 @@ def persist_scores(db: Session, run: Run, spec: ProblemSpec) -> ConsistencyBreak
             status=run.state,
         ),
     )
+    pack = enrich_pack_plain(db, run, spec, pack)
     db.add(FinalOutput(run_id=run.id, payload=pack.model_dump(mode="json")))
     emit(
         db,

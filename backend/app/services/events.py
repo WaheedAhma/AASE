@@ -37,6 +37,7 @@ def emit(db: Session, run: Run, stage: str, extra: dict[str, Any] | None = None)
     )
     db.add(event)
     payload = {
+        "event_id": event.id,
         "run_id": run.id,
         "state": run.state,
         "state_version": run.state_version,

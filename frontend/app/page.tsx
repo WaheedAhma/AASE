@@ -1,34 +1,30 @@
 import Link from "next/link";
-import { Shell } from "@/components/Shell";
+import { WorldShell } from "@/components/WorldShell";
+import { WorldHero } from "@/components/WorldHero";
 
 export default function HomePage() {
   return (
-    <Shell>
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <p className="text-xs uppercase tracking-[0.28em] text-brass-400">Adaptive Agent Society Engine</p>
-        <h1 className="mt-4 max-w-3xl font-serif text-5xl leading-tight text-paper sm:text-6xl">
-          Hard decisions, argued in the open — then written as a brief you can defend.
-        </h1>
-        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-paper/70">
-          AASE is not a chat log. It is a decision workspace: research passes a trust gate, specialists
-          disagree on purpose, claims are checked, and the winner is replayed under stress. You approve.
-          Nothing executes in the real world.
-        </p>
-        <div className="mt-10 flex flex-wrap gap-4">
-          <Link
-            href="/workspace"
-            className="rounded-full bg-brass-500 px-6 py-3 text-sm font-medium text-ink-950 hover:bg-brass-400"
-          >
-            Open a workspace
-          </Link>
-          <a
-            href="http://localhost:8000/docs"
-            className="rounded-full border border-white/15 px-6 py-3 text-sm text-paper/80 hover:border-brass-500"
-          >
-            API reference
-          </a>
+    <WorldShell>
+      <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] xl:gap-14">
+        <div>
+          <WorldHero
+            compact
+            title="Hard decisions, argued in the open — then written as a brief you can defend."
+            subtitle="AASE is not a chat log. Research passes a trust gate, specialists disagree on purpose, claims are checked, and the winner is replayed under stress. You approve. Nothing executes in the real world."
+          />
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/workspace" className="world-cta px-8 py-3 text-sm">
+              Open a workspace
+            </Link>
+            <a
+              href="http://localhost:8000/docs"
+              className="rounded-full border border-white/40 bg-white/5 px-7 py-3 text-sm font-medium text-paper hover:border-neon-cyan hover:bg-white/10"
+            >
+              API reference
+            </a>
+          </div>
         </div>
-        <ul className="mt-16 grid gap-6 sm:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-3 xl:grid-cols-1">
           {[
             {
               title: "Trusted evidence",
@@ -43,13 +39,13 @@ export default function HomePage() {
               body: "Internal Consistency Score — four parts. Never a fake success percentage.",
             },
           ].map((item) => (
-            <li key={item.title} className="rounded-2xl border border-white/10 bg-ink-800/60 p-6">
-              <h2 className="font-serif text-xl text-paper">{item.title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-paper/60">{item.body}</p>
+            <li key={item.title} className="world-glass rounded-[1.75rem] p-6">
+              <h2 className="font-display text-2xl text-paper">{item.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-paper/55">{item.body}</p>
             </li>
           ))}
         </ul>
-      </section>
-    </Shell>
+      </div>
+    </WorldShell>
   );
 }

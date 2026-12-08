@@ -26,6 +26,7 @@ def client(
     blob.mkdir()
     monkeypatch.setenv("DATABASE_URL", db_url)
     monkeypatch.setenv("AASE_BLOB_ROOT", str(blob))
+    monkeypatch.setenv("AASE_LIVE_LLM", "0")
     monkeypatch.setenv("AASE_LIVE_RESEARCH", "0")
     monkeypatch.setenv("AASE_INJECTION_CLASSIFIER", "stub")
     monkeypatch.setenv("AASE_EMBEDDING_BACKEND", "stub")
@@ -42,6 +43,7 @@ def client(
         database_url=db_url,
         aase_blob_root=str(blob),
         aase_live_research=False,
+        aase_live_llm=False,
         aase_injection_classifier="stub",
         aase_embedding_backend="stub",
     )

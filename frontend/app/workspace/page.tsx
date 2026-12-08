@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { Shell } from "@/components/Shell";
+import { WorldShell } from "@/components/WorldShell";
 import { api, type Project } from "@/lib/api";
 
 export default function WorkspacePage() {
@@ -23,51 +23,54 @@ export default function WorkspacePage() {
 
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    setError(null);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     const name = String(data.get("name") ?? "").trim();
     if (!name) return;
-    const project = await api.createProject(name);
-    event.currentTarget.reset();
-    await refresh();
-    window.location.href = `/workspace/${project.id}`;
+    try {
+      const project = await api.createProject(name);
+      form.reset();
+      window.location.assign(`/workspace/${project.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create workspace");
+    }
   }
 
   return (
-    <Shell>
-      <div className="mx-auto max-w-6xl px-6 py-12">
-        <div className="flex flex-wrap items-end justify-between gap-6">
+    <WorldShell>
+      <div className="space-y-8">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] lg:items-end">
           <div>
-            <p className="text-xs uppercase tracking-[0.22em] text-brass-400">Workspaces</p>
-            <h1 className="mt-2 font-serif text-4xl text-paper">Your companies and questions</h1>
-            <p className="mt-2 max-w-xl text-paper/60">
-              Each workspace holds sources, previous runs, and follow-ups. Start a run when you have a
-              real decision to pressure-test.
+            <p className="text-[11px] uppercase tracking-[0.28em] text-neon-cyan/80">Workspaces</p>
+            <h1 className="mt-2 font-display text-3xl text-paper sm:text-4xl">Your companies and questions</h1>
+            <p className="mt-2 max-w-xl text-sm text-paper/55 sm:text-base">
+              First create a short folder name (your company). Do not paste the product idea here —
+              you will type that on the next screen under New question.
             </p>
           </div>
-          <form onSubmit={onCreate} className="flex gap-3" data-testid="create-project-form">
+          <form onSubmit={onCreate} className="flex w-full flex-col gap-3 sm:flex-row" data-testid="create-project-form">
             <input
               name="name"
               required
-              placeholder="e.g. Product X · Germany"
-              className="w-64 rounded-full border border-white/10 bg-ink-900 px-4 py-2 text-sm outline-none focus:border-brass-500"
+              maxLength={80}
+              placeholder="e.g. Watches"
+              className="min-w-0 flex-1 rounded-full border border-white/10 bg-black/40 px-4 py-2.5 text-sm outline-none focus:border-neon-cyan"
             />
-            <button
-              type="submit"
-              className="rounded-full bg-brass-500 px-4 py-2 text-sm font-medium text-ink-950"
-            >
+            <button type="submit" className="world-cta shrink-0 px-5 py-2.5 text-sm">
               New workspace
             </button>
           </form>
         </div>
-        {error ? <p className="mt-6 text-sm text-clay">{error}</p> : null}
-        <ul className="mt-10 grid gap-4">
+        {error ? <p className="text-sm text-clay">{error}</p> : null}
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {projects.map((project) => (
             <li key={project.id}>
               <Link
                 href={`/workspace/${project.id}`}
-                className="block rounded-2xl border border-white/10 bg-ink-800/70 p-5 hover:border-brass-500/40"
+                className="world-glass block h-full rounded-[1.5rem] p-5 hover:ring-1 hover:ring-neon-cyan/30"
               >
-                <p className="font-serif text-xl text-paper">{project.name}</p>
+                <p className="font-display text-2xl text-paper">{project.name}</p>
                 <p className="mt-1 text-xs text-paper/40">
                   {project.saved ? "Saved" : "Unsaved draft"} · {new Date(project.created_at).toLocaleString()}
                 </p>
@@ -76,6 +79,6 @@ export default function WorkspacePage() {
           ))}
         </ul>
       </div>
-    </Shell>
+    </WorldShell>
   );
 }

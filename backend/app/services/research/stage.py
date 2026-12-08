@@ -110,8 +110,11 @@ def run_research_stage(
     if web_ok and not settings.aase_live_research:
         limitations.append("web_search_disabled")
     elif web_ok:
+        search_q = " ".join(
+            part for part in [run.query, spec.objective, " ".join(spec.geography or [])] if part
+        ).strip()
         try:
-            hits = search.search(spec.objective)
+            hits = search.search(search_q)
         except SearchUnavailable:
             hits = []
             limitations.append("web_search_unavailable")
@@ -119,35 +122,50 @@ def run_research_stage(
         if web_ok and not hits and "web_search_unavailable" not in limitations:
             limitations.append("no_web_hits")
         for hit in hits:
+            text = hit.snippet or ""
+            result_url = hit.url
+            status_code: int | None = None
+            mime = "text/plain"
+            title = hit.title
+            robots_ok = True
+            provenance: dict[str, Any] = {"snippet": hit.snippet}
             try:
                 if not robots_allowed(hit.url, fetch.fetch_bytes):
                     limitations.append(f"robots_disallow:{hit.url}")
-                    continue
-                result = fetch.fetch(hit.url)
-                html = result.body.decode("utf-8", errors="replace")
-                text, meta = extract.extract(html, url=str(result.url))
-                if not text.strip():
-                    continue
-                provenance = dict(meta.get("provenance") or {}) | {"snippet": hit.snippet}
-                if result.last_modified:
-                    provenance["http_last_modified"] = result.last_modified
-                _persist_candidate(
-                    db,
-                    project_id=run.project_id,
-                    run_id=run.id,
-                    uri=str(result.url),
-                    source_class=classify_web_url(str(result.url)),
-                    mime=result.content_type,
-                    title=str(meta.get("title") or hit.title),
-                    text=text,
-                    provenance=provenance,
-                    http_status=result.status_code,
-                    robots_ok=True,
-                )
-                stored += 1
+                    robots_ok = False
+                else:
+                    result = fetch.fetch(hit.url)
+                    html = result.body.decode("utf-8", errors="replace")
+                    extracted, meta = extract.extract(html, url=str(result.url))
+                    if extracted.strip():
+                        text = extracted
+                    result_url = str(result.url)
+                    status_code = result.status_code
+                    mime = result.content_type
+                    title = str(meta.get("title") or hit.title)
+                    provenance = dict(meta.get("provenance") or {}) | {"snippet": hit.snippet}
+                    if result.last_modified:
+                        provenance["http_last_modified"] = result.last_modified
             except (UnsafeUrl, FetchError) as exc:
                 limitations.append(str(exc))
+            if not text.strip():
+                text = f"{title} {result_url}".strip()
+            if not text.strip():
                 continue
+            _persist_candidate(
+                db,
+                project_id=run.project_id,
+                run_id=run.id,
+                uri=result_url,
+                source_class=classify_web_url(result_url),
+                mime=mime,
+                title=title,
+                text=text,
+                provenance=provenance,
+                http_status=status_code,
+                robots_ok=robots_ok,
+            )
+            stored += 1
 
     if spec.source_policy == "web_required" and stored == 0:
         limitations.append("web_required_but_no_evidence")

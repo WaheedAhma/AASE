@@ -1,0 +1,12 @@
+---
+description: LLM provider is Alibaba Qwen (DashScope), not OpenAI-first
+alwaysApply: true
+---
+
+# Model provider
+
+The operator uses a **Qwen API key from Alibaba Cloud (DashScope)**, not OpenAI as the default live provider.
+
+- Put the key only in local `.env` / LiteLLM env (`DASHSCOPE_API_KEY` or the DashScope-compatible name LiteLLM expects). Never commit it.
+- When wiring live calls, map AASE aliases (`aase-micro`, `aase-standard`, `aase-expert`, judge family B) through LiteLLM to DashScope Qwen models. Keep at least two model families for Standard-profile judge diversity (two different Qwen sizes/families is fine).
+- Deterministic CI stays stubbed; do not require a live Qwen call in tests.

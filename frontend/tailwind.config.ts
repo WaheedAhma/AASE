@@ -11,7 +11,7 @@ const config: Config = {
           800: "#1c1915",
           700: "#2a251f",
         },
-        paper: "#f4efe6",
+        paper: "#eef4fb",
         brass: {
           400: "#d4b483",
           500: "#c4a574",
@@ -19,8 +19,14 @@ const config: Config = {
         },
         sage: "#7d9b76",
         clay: "#c17b5a",
+        neon: {
+          cyan: "#56d6e8",
+          violet: "#a78bfa",
+          amber: "#fb923c",
+        },
       },
       fontFamily: {
+        display: ["var(--font-display)", "Georgia", "serif"],
         serif: ["var(--font-fraunces)", "Georgia", "serif"],
         sans: ["var(--font-outfit)", "system-ui", "sans-serif"],
       },

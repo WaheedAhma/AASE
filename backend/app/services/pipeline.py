@@ -144,7 +144,12 @@ def advance_run(run_id: str, owner: str = "pipeline-worker") -> None:
                     run = db.get(Run, run_id)
                     if run is None:
                         return
-                    emit(db, run, "explore_failed", {"error": type(exc).__name__})
+                    emit(
+                        db,
+                        run,
+                        "explore_failed",
+                        {"error": type(exc).__name__, "detail": str(exc)[:500]},
+                    )
                     apply_transition(db, run, RunState.FAILED, stage="failed")
                     db.commit()
                     break

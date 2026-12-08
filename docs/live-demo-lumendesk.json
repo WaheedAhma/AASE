@@ -1,0 +1,67 @@
+{
+  "project": {
+    "id": "89a53cf5-f487-49d8-a5c7-d46a22ac04a5",
+    "name": "LumenDesk Germany",
+    "saved": true,
+    "created_at": "2026-08-31T18:19:09.261432Z",
+    "updated_at": "2026-08-31T18:19:09.261432Z"
+  },
+  "run": {
+    "id": "594845b9-7a06-4b63-be3d-dde88168169a",
+    "project_id": "89a53cf5-f487-49d8-a5c7-d46a22ac04a5",
+    "state": "CREATED",
+    "state_version": 0,
+    "query": "Should we launch LumenDesk, a B2B desk-occupancy sensor plus software for hybrid offices, in Germany this year with a EUR 1.2M budget?",
+    "mode": "combined",
+    "profile": "fast",
+    "running_spend_usd": 0.0,
+    "estimated_cost_usd": 0.162,
+    "cancel_reason": null,
+    "lease_owner": null,
+    "created_at": "2026-08-31T18:19:09.982941",
+    "updated_at": "2026-08-31T18:19:09.982941",
+    "problem_spec": {
+      "objective": "Maximize 24-month risk-adjusted adoption among mid-market German offices.",
+      "mode": "combined",
+      "domain": "product_launch",
+      "geography": [
+        "Germany"
+      ],
+      "time_horizon": "24 months",
+      "constraints": [
+        "budget <= 1.2M EUR",
+        "must respect German data-protection rules"
+      ],
+      "decision_criteria": [],
+      "evidence_requirements": [],
+      "source_policy": "web_allowed",
+      "include_project_sources": true,
+      "max_cost_usd": null,
+      "max_latency_seconds": null,
+      "requested_profile": "fast"
+    }
+  },
+  "progress": {
+    "run_id": "594845b9-7a06-4b63-be3d-dde88168169a",
+    "state": "CREATED",
+    "agent_count": 0,
+    "evidence_count": 0,
+    "branch_progress": {
+      "built": 0,
+      "expected": 2
+    }
+  },
+  "agents": {
+    "run_id": "594845b9-7a06-4b63-be3d-dde88168169a",
+    "agents": [],
+    "agent_count": 0
+  },
+  "evidence": {
+    "source_count": 0,
+    "claim_count": 0,
+    "sources": []
+  },
+  "pack": null,
+  "error": null,
+  "pack_error": "GET /v1/runs/594845b9-7a06-4b63-be3d-dde88168169a/result -> 404: {\"detail\":\"decision pack not ready\"}"
+}

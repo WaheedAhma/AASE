@@ -28,6 +28,14 @@ _FALLBACK_CHAIN: dict[str, list[Tier]] = {
 }
 
 
+_QWEN_COMPAT: dict[str, str] = {
+    "aase-micro": "qwen-turbo",
+    "aase-standard": "qwen-plus",
+    "aase-expert": "qwen-max",
+    "aase-judge-family-b": "qwen-turbo",
+}
+
+
 class ModelGateway:
     def __init__(self, db: Session | None = None) -> None:
         self.db = db
@@ -40,16 +48,54 @@ class ModelGateway:
     def alias_for(self, tier: Tier) -> str:
         return _TIER_ALIAS[tier]()
 
+    def _post_dashscope(self, alias: str, payload: dict[str, Any]) -> dict[str, Any]:
+        key = (settings.dashscope_api_key or "").strip()
+        if not key:
+            raise RuntimeError("dashscope_api_key missing")
+        qwen = _QWEN_COMPAT.get(alias, "qwen-plus")
+        body = {**payload, "model": qwen}
+        bases = [
+            settings.dashscope_base_url.rstrip("/"),
+            "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        ]
+        seen: set[str] = set()
+        last: httpx.HTTPError | None = None
+        for base in bases:
+            if base in seen:
+                continue
+            seen.add(base)
+            try:
+                with httpx.Client(timeout=60.0) as client:
+                    response = client.post(
+                        f"{base}/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {key}",
+                            "Content-Type": "application/json",
+                        },
+                        json=body,
+                    )
+                    response.raise_for_status()
+                    return response.json()
+            except httpx.HTTPError as exc:
+                last = exc
+                continue
+        if last is not None:
+            raise last
+        raise RuntimeError("dashscope request failed")
+
     def _post(self, alias: str, payload: dict[str, Any]) -> dict[str, Any]:
-        with httpx.Client(timeout=60.0) as client:
-            response = client.post(
-                f"{self.base}/v1/chat/completions",
-                headers=self.headers,
-                json=payload,
-            )
-            response.raise_for_status()
-            body: dict[str, Any] = response.json()
-            return body
+        try:
+            with httpx.Client(timeout=4.0) as client:
+                response = client.post(
+                    f"{self.base}/v1/chat/completions",
+                    headers=self.headers,
+                    json=payload,
+                )
+                response.raise_for_status()
+                return response.json()
+        except (httpx.HTTPError, ValueError):
+            return self._post_dashscope(alias, payload)
 
     def complete(
         self,
@@ -59,6 +105,7 @@ class ModelGateway:
         run_id: str | None = None,
         max_tokens: int = 800,
         temperature: float = 0.2,
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
         chain: list[Tier] = [tier, *_FALLBACK_CHAIN.get(tier, [])]
         last_error: Exception | None = None
@@ -118,6 +165,7 @@ class ModelGateway:
                     latency_ms=latency_ms,
                     cost_usd=cost,
                     fallback_from=fallback_from,
+                    agent_id=agent_id,
                 )
             )
             if run_id:

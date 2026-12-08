@@ -8,21 +8,226 @@
 
 html,
 body {
-  background: #0c0b09;
-  color: #f4efe6;
+  background: #05070d;
+  color: #eef4fb;
 }
 
 body {
-  background-image:
-    radial-gradient(ellipse 80% 50% at 10% -10%, rgba(196, 165, 116, 0.12), transparent),
-    radial-gradient(ellipse 60% 40% at 90% 0%, rgba(125, 155, 118, 0.08), transparent);
   min-height: 100vh;
 }
 
 ::selection {
-  background: rgba(196, 165, 116, 0.35);
+  background: rgba(86, 214, 232, 0.28);
 }
 
-.ics-explainer {
+.world-shell {
+  isolation: isolate;
+  position: relative;
+  background:
+    radial-gradient(ellipse 90% 55% at 12% -8%, rgba(56, 189, 248, 0.16), transparent 52%),
+    radial-gradient(ellipse 70% 50% at 88% 0%, rgba(167, 139, 250, 0.12), transparent 48%),
+    radial-gradient(ellipse 50% 40% at 70% 100%, rgba(251, 146, 60, 0.07), transparent 42%),
+    linear-gradient(180deg, #070b14 0%, #05070d 40%, #08060c 100%);
+}
+
+.world-shell::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+}
+
+.world-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+.world-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: #7aecf7;
+  background-image: linear-gradient(90deg, #7aecf7 0%, #d4c8ff 100%);
+  color: #041018;
+  font-weight: 600;
   letter-spacing: 0.01em;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 10px 36px rgba(86, 214, 232, 0.45);
+}
+
+.world-cta:hover {
+  filter: brightness(1.06);
+}
+
+.world-cta:disabled {
+  opacity: 0.5;
+  filter: none;
+}
+
+.world-glass {
+  background: linear-gradient(165deg, rgba(18, 28, 48, 0.72), rgba(8, 12, 22, 0.55));
+  box-shadow:
+    0 0 0 1px rgba(125, 211, 252, 0.1) inset,
+    0 30px 70px -36px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(22px);
+}
+
+.world-glow {
+  box-shadow:
+    0 0 0 1px rgba(86, 214, 232, 0.35),
+    0 0 28px rgba(56, 189, 248, 0.28);
+}
+
+.world-arc {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 5 7;
+  animation: world-arc-flow 1.1s linear infinite;
+}
+
+.world-intel-line {
+  fill: none;
+  stroke-dasharray: 4 8;
+  animation: world-arc-flow 2.8s linear infinite;
+}
+
+.world-intel-line-live {
+  fill: none;
+  stroke-dasharray: 7 6;
+  animation: world-arc-flow 0.85s linear infinite;
+}
+
+.world-pipeline {
+  background-image:
+    linear-gradient(rgba(86, 214, 232, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(86, 214, 232, 0.045) 1px, transparent 1px),
+    radial-gradient(ellipse 30% 80% at 10% 50%, rgba(56, 189, 248, 0.12), transparent 60%),
+    radial-gradient(ellipse 28% 80% at 50% 50%, rgba(167, 139, 250, 0.12), transparent 62%),
+    radial-gradient(ellipse 26% 80% at 88% 50%, rgba(251, 146, 60, 0.09), transparent 60%),
+    linear-gradient(180deg, rgba(10, 16, 28, 0.94), rgba(6, 10, 18, 0.9));
+  background-size:
+    28px 28px,
+    28px 28px,
+    auto,
+    auto,
+    auto,
+    auto;
+}
+
+.world-sim-path {
+  fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 9 11;
+  animation: world-arc-flow 2.4s linear infinite;
+}
+
+.world-particle {
+  animation: world-drift 7s ease-in-out infinite;
+}
+
+.world-particle-funnel {
+  animation: world-funnel 2.6s ease-in infinite;
+}
+
+.world-orbit {
+  animation: world-spin 48s linear infinite;
+}
+
+.world-radar {
+  transform-origin: 50% 50%;
+  animation: world-spin 9s linear infinite;
+}
+
+.world-flow-river {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(86, 214, 232, 0.55));
+  stroke-dasharray: 10 16;
+  animation: world-arc-flow 3.2s linear infinite;
+}
+
+.observatory-pulse {
+  animation: observatory-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes world-arc-flow {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes observatory-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes world-drift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate(18px, -14px);
+    opacity: 0.95;
+  }
+}
+
+@keyframes world-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes world-funnel {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(86px, 10px);
+    opacity: 0;
+  }
+}
+
+.world-page {
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+}
+
+.world-hscroll {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(86, 214, 232, 0.35) transparent;
+}
+
+.world-hscroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.world-hscroll::-webkit-scrollbar-thumb {
+  background: rgba(86, 214, 232, 0.35);
+  border-radius: 99px;
 }

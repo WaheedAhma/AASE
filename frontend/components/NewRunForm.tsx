@@ -20,7 +20,13 @@ const PROFILES: { value: Profile; label: string }[] = [
   { value: "deep", label: "Deep dive" },
 ];
 
-export function NewRunForm({ projectId }: { projectId: string }) {
+export function NewRunForm({
+  projectId,
+  variant = "default",
+}: {
+  projectId: string;
+  variant?: "default" | "world";
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -60,6 +66,117 @@ export function NewRunForm({ projectId }: { projectId: string }) {
     } finally {
       setPending(false);
     }
+  }
+
+  if (variant === "world") {
+    return (
+      <form onSubmit={onSubmit} className="space-y-4" data-testid="new-run-form">
+        <div className="world-glass flex w-full flex-col overflow-hidden rounded-[1.75rem] border border-white/10 sm:flex-row sm:items-stretch">
+          <label className="block min-w-0 flex-1 px-5 py-4">
+            <span className="text-[10px] uppercase tracking-[0.22em] text-neon-cyan/80">
+              What do you want to understand, decide, or simulate?
+            </span>
+            <textarea
+              name="query"
+              required
+              rows={2}
+              placeholder="Should we move upmarket with a new tiered SaaS pricing model for mid-market customers in North America?"
+              className="mt-2 w-full resize-none bg-transparent font-display text-xl leading-snug text-paper outline-none placeholder:text-paper/30"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={pending}
+            className="world-cta m-3 shrink-0 self-stretch rounded-2xl px-7 py-4 text-sm disabled:opacity-50 sm:min-w-[10.5rem]"
+          >
+            {pending ? "Starting…" : "Build Analysis →"}
+          </button>
+        </div>
+        <details className="w-full rounded-xl border border-white/10 bg-black/20 p-3">
+          <summary className="cursor-pointer text-xs uppercase tracking-[0.14em] text-paper/50">
+            Objective, constraints, and depth
+          </summary>
+          <div className="mt-4 space-y-4">
+            <IcsNotice />
+            <label className="block space-y-2">
+              <span className="text-sm text-paper/60">What would a good outcome look like?</span>
+              <input
+                name="objective"
+                placeholder="Maximize 24-month risk-adjusted adoption"
+                className="w-full rounded-xl border border-white/10 bg-ink-900 px-4 py-3 outline-none focus:border-neon-cyan"
+              />
+            </label>
+            <label className="block space-y-2">
+              <span className="text-sm text-paper/60">Constraints (one per line)</span>
+              <textarea
+                name="constraints"
+                rows={3}
+                placeholder={"budget <= 2M EUR\nmust respect German data-protection rules"}
+                className="w-full rounded-xl border border-white/10 bg-ink-900 px-4 py-3 outline-none focus:border-neon-cyan"
+              />
+            </label>
+            <label className="block space-y-2">
+              <span className="text-sm text-paper/60">Geography</span>
+              <input
+                name="geography"
+                defaultValue="Germany"
+                className="w-full rounded-xl border border-white/10 bg-ink-900 px-4 py-3 outline-none focus:border-neon-cyan"
+              />
+            </label>
+            <label className="block space-y-2">
+              <span className="text-sm text-paper/60">Depth</span>
+              <select
+                name="profile"
+                defaultValue="standard"
+                className="w-full rounded-xl border border-white/10 bg-ink-900 px-4 py-3 outline-none"
+              >
+                {PROFILES.map((profile) => (
+                  <option key={profile.value} value={profile.value}>
+                    {profile.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block space-y-2">
+                <span className="text-sm text-paper/60">Spend cap (USD, optional)</span>
+                <input
+                  name="max_cost_usd"
+                  type="number"
+                  step="0.01"
+                  className="w-full rounded-xl border border-white/10 bg-ink-900 px-4 py-3 outline-none"
+                />
+              </label>
+              <label className="block space-y-2">
+                <span className="text-sm text-paper/60">Time cap (seconds, optional)</span>
+                <input
+                  name="max_latency_seconds"
+                  type="number"
+                  className="w-full rounded-xl border border-white/10 bg-ink-900 px-4 py-3 outline-none"
+                />
+              </label>
+            </div>
+            <fieldset className="space-y-2">
+              <legend className="text-sm text-paper/60">Kind of question</legend>
+              {MODES.map((mode) => (
+                <label key={mode.value} className="flex items-start gap-3 rounded-xl border border-white/5 p-3">
+                  <input type="radio" name="mode" value={mode.value} defaultChecked={mode.value === "combined"} />
+                  <span>
+                    <span className="block text-sm text-paper">{mode.label}</span>
+                    <span className="text-xs text-paper/40">{mode.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </div>
+        </details>
+        {error ? (
+          <p role="alert" className="text-sm text-clay">
+            {error}
+          </p>
+        ) : null}
+      </form>
+    );
   }
 
   return (

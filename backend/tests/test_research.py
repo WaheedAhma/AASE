@@ -61,6 +61,22 @@ def test_fetch_enforces_size_and_redirect_limit(monkeypatch: pytest.MonkeyPatch)
         tool.fetch("https://example.com/big")
 
 
+def test_ddg_related_topics_parse() -> None:
+    from app.services.research.search import _hits_from_ddg
+
+    hits = _hits_from_ddg(
+        {
+            "AbstractURL": "https://en.wikipedia.org/wiki/Smartwatch",
+            "Heading": "Smartwatch",
+            "AbstractText": "A wearable computer.",
+            "RelatedTopics": [{"FirstURL": "https://example.com/a", "Text": "More"}],
+        },
+        cap=5,
+    )
+    assert hits[0].url.endswith("Smartwatch")
+    assert any(row.url.endswith("/a") for row in hits)
+
+
 def test_search_parses_searxng_json() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(

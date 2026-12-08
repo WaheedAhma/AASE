@@ -42,6 +42,9 @@ class Project(Base):
     raw_candidates: Mapped[list["RawCandidateEvidence"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
+    agent_memories: Mapped[list["AgentMemory"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
 
 
 class Run(Base):
@@ -79,6 +82,9 @@ class Run(Base):
         back_populates="run", cascade="all, delete-orphan"
     )
     agent_events: Mapped[list["AgentEvent"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan"
+    )
+    agent_memories: Mapped[list["AgentMemory"]] = relationship(
         back_populates="run", cascade="all, delete-orphan"
     )
     evidence_sources: Mapped[list["EvidenceSource"]] = relationship(
@@ -152,6 +158,33 @@ class AgentEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     run: Mapped[Run] = relationship(back_populates="agent_events")
+
+
+class AgentMemory(Base):
+    """Durable per-agent memory. Separate from RAM MemoryStore and from AgentEvent logs."""
+
+    __tablename__ = "agent_memories"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("runs.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    memory_scope: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    memory_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    source_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    source_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    project: Mapped[Project] = relationship(back_populates="agent_memories")
+    run: Mapped[Run | None] = relationship(back_populates="agent_memories")
 
 
 class EvidenceSource(Base):
@@ -338,6 +371,7 @@ class ModelCall(Base):
     latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     fallback_from: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    agent_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     run: Mapped[Run | None] = relationship(back_populates="model_calls")

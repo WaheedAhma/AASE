@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AASE — Adaptive Agent Society Engine</title>
+  <style>
+    :root {
+      --bg: #0c1117;
+      --panel: #141b24;
+      --ink: #e8eef6;
+      --muted: #8b9bb0;
+      --line: #243040;
+      --accent: #3d8bfd;
+      --ok: #3dba8b;
+      --warn: #d4a017;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", "IBM Plex Sans", system-ui, sans-serif;
+    }
+    .deck { height: 100%; overflow: hidden; }
+    .slide {
+      display: none;
+      height: 100%;
+      padding: 56px 72px 88px;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .slide.active { display: flex; }
+    .kicker {
+      color: var(--accent);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 52px; font-weight: 650; line-height: 1.12; letter-spacing: -0.03em; }
+    h2 { font-size: 36px; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; margin-bottom: 28px; }
+    p.lead { font-size: 22px; color: var(--muted); max-width: 920px; line-height: 1.45; margin-top: 20px; }
+    .bar {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      border-top: 1px solid var(--line);
+      background: var(--bg);
+      font-size: 13px;
+      color: var(--muted);
+      z-index: 10;
+    }
+    .bar strong { color: var(--ink); font-weight: 600; }
+    .hint { opacity: 0.75; }
+    .grid { display: grid; gap: 16px; margin-top: 8px; }
+    .g2 { grid-template-columns: 1fr 1fr; }
+    .g3 { grid-template-columns: 1fr 1fr 1fr; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 22px 24px;
+    }
+    .card h3 { font-size: 16px; margin-bottom: 8px; }
+    .card p, .card li { color: var(--muted); font-size: 15px; line-height: 1.45; }
+    ul.clean { list-style: none; }
+    ul.clean li { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 18px; }
+    ul.clean li:last-child { border-bottom: none; }
+    .pipe {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
+    }
+    .chip {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 14px;
+    }
+    .chip.accent { border-color: var(--accent); color: var(--accent); }
+    .flow {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      font-size: 15px;
+    }
+    .step {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 10px 14px;
+      border-radius: 8px;
+    }
+    .arrow { color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 16px;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .title-meta { margin-top: 36px; color: var(--muted); font-size: 16px; }
+    .quote {
+      font-size: 26px;
+      line-height: 1.4;
+      max-width: 900px;
+      font-weight: 500;
+    }
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .bad h3 { color: #c97a7a; }
+    .good h3 { color: var(--ok); }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+
+    <section class="slide active">
+      <div class="kicker">Project presentation</div>
+      <h1>Adaptive Agent Society Engine</h1>
+      <p class="lead">AASE is a decision workspace — not a chatbot. It turns a hard business question into a temporary society of specialist AI agents, then returns a traceable recommendation a human can approve.</p>
+      <p class="title-meta">Flagship use case: product-launch go / no-go with a 30 / 60 / 90-day plan</p>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">The problem</div>
+      <h2>One strong model is not enough for high-stakes decisions</h2>
+      <div class="compare">
+        <div class="card bad">
+          <h3>Typical chatbot answer</h3>
+          <p>One fluent narrative. Hidden sources. No structured disagreement. A confident percentage that looks like a forecast. Easy to sound right while being ungrounded.</p>
+        </div>
+        <div class="card good">
+          <h3>What decision-makers need</h3>
+          <p>Evidence that has been checked. Competing options, attacked and ranked. Claims verified. Stress-tested under other scenarios. A pack a human can review — not an auto-execute button.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">What it is</div>
+      <h2>A reusable decision and simulation engine</h2>
+      <p class="lead">You give AASE a scenario. It researches, forms specialists, explores options, criticizes them, verifies facts, replays the winner under stress, and returns a Decision Pack.</p>
+      <div class="grid g3" style="margin-top:28px">
+        <div class="card"><h3>General engine</h3><p>Predict, solve, strategy, risk, research, or combined — one pipeline for many hard questions.</p></div>
+        <div class="card"><h3>Flagship module</h3><p>Product launch: company + product + question in. Go / no-go Launch Report out.</p></div>
+        <div class="card"><h3>Human control</h3><p>The system recommends. A person approves. No real-world action is executed by the engine.</p></div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">Purpose</div>
+      <h2>Who it is for, and why it exists</h2>
+      <table>
+        <tr><th>Audience</th><th>They ask</th><th>AASE returns</th></tr>
+        <tr><td>Product &amp; strategy teams</td><td>Should we launch, enter a market, or change pricing?</td><td>Evidence-linked go / no-go and a 30/60/90 plan</td></tr>
+        <tr><td>Analysts &amp; operators</td><td>What happens if X, and what should we do?</td><td>Scenario branches plus ranked actions</td></tr>
+        <tr><td>Engineering / risk</td><td>Which option is safest or most robust?</td><td>Critic findings, verified claims, replay under stress</td></tr>
+      </table>
+      <p class="lead" style="font-size:18px;margin-top:24px">Purpose: replace “ask one model and hope” with a reconstructible, budgeted, inspectable decision run.</p>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">Flagship example</div>
+      <h2>Product-launch strategy</h2>
+      <p class="lead">Example: a company considering a Germany launch. The operator enters objective, constraints, mode, and budget. AASE runs a virtual strategy team — market, competitor, customer, sales, marketing, pricing, risk — then a Final Decision synthesizer.</p>
+      <div class="pipe" style="margin-top:28px">
+        <span class="chip">Market research</span>
+        <span class="chip">Competitors</span>
+        <span class="chip">Customers</span>
+        <span class="chip">Sales</span>
+        <span class="chip">Marketing</span>
+        <span class="chip">Pricing / finance</span>
+        <span class="chip">Risk</span>
+        <span class="chip accent">Launch report</span>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">How it works — the loop</div>
+      <h2>One closed loop. Never skip the order.</h2>
+      <div class="flow">
+        <span class="step">Input</span><span class="arrow">→</span>
+        <span class="step">Normalize</span><span class="arrow">→</span>
+        <span class="step">Route</span><span class="arrow">→</span>
+        <span class="step">Research</span><span class="arrow">→</span>
+        <span class="step">Trust gate</span><span class="arrow">→</span>
+        <span class="step">Evidence</span><span class="arrow">→</span>
+        <span class="step">Society</span>
+      </div>
+      <div class="flow" style="margin-top:12px">
+        <span class="step">Explore</span><span class="arrow">→</span>
+        <span class="step">Critic</span><span class="arrow">→</span>
+        <span class="step">Tournament</span><span class="arrow">→</span>
+        <span class="step">Verify</span><span class="arrow">→</span>
+        <span class="step">Replay</span><span class="arrow">→</span>
+        <span class="step accent" style="border-color:var(--accent);color:var(--accent)">Decision Pack</span><span class="arrow">→</span>
+        <span class="step">Follow-up</span>
+      </div>
+      <p class="lead" style="font-size:18px;margin-top:28px">Differentiators live in the middle: trust before agents see sources, critics before consensus, verification before ranking, replay before the final pack.</p>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">How a run actually proceeds</div>
+      <h2>From question to Decision Pack</h2>
+      <ul class="clean">
+        <li><strong>1. You submit a Problem Spec</strong> — objective, mode, domain, constraints, cost/time budget.</li>
+        <li><strong>2. The engine plans the run</strong> — estimates spend, forms the agent roster, starts the state machine.</li>
+        <li><strong>3. Research is trusted first</strong> — web/files are scanned, deduped, and only then shared as evidence.</li>
+        <li><strong>4. Specialists explore in parallel</strong> — candidates compete; critics must find defects or record that none were found under named tests.</li>
+        <li><strong>5. Judges score blindly</strong> — more than one model family; consensus alone is not enough.</li>
+        <li><strong>6. Winner is replayed</strong> — stress under other branches (base / optimistic / adverse).</li>
+        <li><strong>7. You receive a pack</strong> — recommendation, risks, sources, Internal Consistency Score — for human approval.</li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">What the user sees</div>
+      <h2>A workspace, not a chat log</h2>
+      <div class="grid g2">
+        <div class="card"><h3>Start a run</h3><p>Plain-language question, constraints, mode (Predict / Solve / Combined), Fast / Standard / Deep, visible budget.</p></div>
+        <div class="card"><h3>Live progress</h3><p>Current pipeline stage, spend so far, cancel at any time. Live events stream over SSE.</p></div>
+        <div class="card"><h3>Inspect if you want</h3><p>Society graph, candidate arena, evidence, scenarios — one click deeper. Default view is the report.</p></div>
+        <div class="card"><h3>Decision Pack</h3><p>Executive summary, analysis, conflicts, 30/60/90 plan, sources, run metadata. Recommendation, not execution.</p></div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">Trust and honesty</div>
+      <h2>Rules that keep the product honest</h2>
+      <div class="grid g2">
+        <div class="card"><h3>No fake success %</h3><p>Never “72% chance of success.” Confidence is an Internal Consistency Score: evidence coverage, judge agreement, branch stability, verification pass rate — agreement inside this run, not a crystal ball.</p></div>
+        <div class="card"><h3>Untrusted until gated</h3><p>Agents never see raw untrusted web or file content. Injection/secret scans and trust status come first.</p></div>
+        <div class="card"><h3>Disagreement is a feature</h3><p>If Marketing says launch now and Risk says beta first, that conflict is shown. Quiet unanimous chat is not the goal.</p></div>
+        <div class="card"><h3>Reconstructible runs</h3><p>Problem spec + evidence snapshot + model/prompt versions + code + seed. Budgets, cancel, and deletion are first-class.</p></div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">Under the hood</div>
+      <h2>How the system is built</h2>
+      <table>
+        <tr><th>Layer</th><th>Choice</th></tr>
+        <tr><td>API &amp; contracts</td><td>Python 3.12, FastAPI, Pydantic — typed ProblemSpec, DecisionPack, OutcomeReport</td></tr>
+        <tr><td>Data</td><td>PostgreSQL + pgvector (truth + retrieval), Valkey (leases, cancel, streams)</td></tr>
+        <tr><td>Models</td><td>LiteLLM gateway — micro / standard / expert / judge families; app-level budget governor</td></tr>
+        <tr><td>UI</td><td>Next.js, TypeScript, Tailwind — project workspace, live run, observatory</td></tr>
+        <tr><td>Ops</td><td>Docker Compose locally; spend, latency, and events captured for observability</td></tr>
+      </table>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">What you can show in a demo</div>
+      <h2>End-to-end story in five minutes</h2>
+      <ul class="clean">
+        <li>Open the project workspace — previous runs are listed, not a blank chat.</li>
+        <li>Start a new run: company, product, question, Combined mode, Standard profile, budget.</li>
+        <li>Watch live stage updates (research → society → explore → verify → synthesize).</li>
+        <li>Open evidence / agents / comparison if asked “did they just agree with themselves?”</li>
+        <li>Land on the Launch Report: recommendation, ICS breakdown, 30/60/90 plan, sources.</li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <div class="kicker">One sentence to remember</div>
+      <p class="quote">AASE does not chat. It runs a bounded, inspectable decision: research through a trust gate, specialists that are allowed to disagree, verified claims, a stressed winner, and a pack a human must still approve.</p>
+      <p class="title-meta" style="margin-top:40px">Q &amp; A · Arrow keys or click to move · F for fullscreen</p>
+    </section>
+
+  </div>
+
+  <div class="bar">
+    <span><strong>AASE</strong> · Adaptive Agent Society Engine</span>
+    <span id="pos">1 / 12</span>
+    <span class="hint">← → · click · F fullscreen</span>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll(".slide")];
+    let i = 0;
+    const pos = document.getElementById("pos");
+    function show(n) {
+      i = (n + slides.length) % slides.length;
+      slides.forEach((s, k) => s.classList.toggle("active", k === i));
+      pos.textContent = (i + 1) + " / " + slides.length;
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); show(i + 1); }
+      if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(i - 1); }
+      if (e.key === "Home") show(0);
+      if (e.key === "End") show(slides.length - 1);
+      if (e.key === "f" || e.key === "F") document.documentElement.requestFullscreen?.();
+    });
+    document.getElementById("deck").addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      show(i + 1);
+    });
+  </script>
+</body>
+</html>

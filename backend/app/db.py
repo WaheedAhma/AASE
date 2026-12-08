@@ -42,8 +42,23 @@ if settings.database_url.startswith("sqlite"):
         cursor.close()
 
 
+def _ensure_model_calls_agent_id() -> None:
+    """Additive column for existing SQLite files created before ModelCall.agent_id."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    if "model_calls" not in inspector.get_table_names():
+        return
+    columns = {col["name"] for col in inspector.get_columns("model_calls")}
+    if "agent_id" in columns:
+        return
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE model_calls ADD COLUMN agent_id VARCHAR(128)"))
+
+
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
+    _ensure_model_calls_agent_id()
 
 
 def get_db() -> Generator[Session, None, None]:

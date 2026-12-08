@@ -35,7 +35,15 @@ const PIPELINE = [
   "Follow-up",
 ];
 
-export function RunLiveStatus({ runId, initial }: { runId: string; initial?: Run }) {
+export function RunLiveStatus({
+  runId,
+  initial,
+  disableEventSource = false,
+}: {
+  runId: string;
+  initial?: Run;
+  disableEventSource?: boolean;
+}) {
   const [run, setRun] = useState<Run | undefined>(initial);
   const [stage, setStage] = useState(initial?.state ?? "CREATED");
   const [agents, setAgents] = useState(0);
@@ -46,11 +54,19 @@ export function RunLiveStatus({ runId, initial }: { runId: string; initial?: Run
   const [steerMsg, setSteerMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    if (initial) {
+      setRun(initial);
+      setStage(initial.state);
+    }
+  }, [initial]);
+
+  useEffect(() => {
     void api.getProgress(runId).then((row) => {
       setAgents(row.agent_count);
       setEvidence(row.evidence_count);
       setBranches(row.branch_progress);
     }).catch(() => undefined);
+    if (disableEventSource) return;
     const source = new EventSource(api.eventsUrl(runId));
     source.addEventListener("run", (event) => {
       const payload = JSON.parse((event as MessageEvent).data) as RunEvent;
@@ -73,7 +89,7 @@ export function RunLiveStatus({ runId, initial }: { runId: string; initial?: Run
       void api.getRun(runId).then(setRun).catch(() => undefined);
     };
     return () => source.close();
-  }, [runId]);
+  }, [disableEventSource, runId]);
 
   const state = run?.state ?? "CREATED";
   const label = LABELS[state] ?? state;
@@ -118,11 +134,19 @@ export function RunLiveStatus({ runId, initial }: { runId: string; initial?: Run
           <dd data-testid="running-spend">${(run?.running_spend_usd ?? 0).toFixed(4)}</dd>
         </div>
       </dl>
+      {state === "FAILED" ? (
+        <p className="mt-4 rounded-xl border border-clay/40 p-4 text-sm text-paper/80" data-testid="fail-reason">
+          The team stopped before a recommendation was ready (an internal limit during option
+          generation). This is not a verdict on your business. Go back and start a <strong>New
+          question</strong> — the engine will try again.
+        </p>
+      ) : null}
       {state === "CANCELLED" ? (
         <p className="mt-4 text-sm text-clay" data-testid="cancel-reason">
           This run was cancelled{run?.cancel_reason ? `: ${run.cancel_reason}` : "."}
         </p>
       ) : null}
+      {["FAILED", "CANCELLED", "SYNTHESIZING", "DEGRADED_COMPLETE"].includes(state) ? null : (
       <div className="mt-6 space-y-3">
         {confirmCancel ? (
           <div data-testid="cancel-confirm" className="rounded-xl border border-clay/40 p-4">
@@ -190,6 +214,7 @@ export function RunLiveStatus({ runId, initial }: { runId: string; initial?: Run
           {steerMsg ? <p className="mt-2 text-xs text-paper/50">{steerMsg}</p> : null}
         </form>
       </div>
+      )}
     </section>
   );
 }

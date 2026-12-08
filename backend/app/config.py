@@ -13,6 +13,8 @@ class Settings(BaseSettings):
 
     litellm_base_url: str = "http://localhost:4000"
     litellm_master_key: str = "sk-aase-dev-master"
+    dashscope_api_key: str | None = None
+    dashscope_base_url: str = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
 
     aase_model_micro: str = "aase-micro"
     aase_model_standard: str = "aase-standard"
@@ -30,6 +32,7 @@ class Settings(BaseSettings):
     aase_http_max_redirects: int = 3
     aase_fetch_min_interval_seconds: float = 0.4
     aase_live_research: bool = False
+    aase_live_llm: bool = False
     aase_live_http: bool = False
     aase_playwright_fallback: bool = False
     aase_max_upload_bytes: int = 20_000_000

@@ -217,6 +217,7 @@ def propose_candidates(
     planned: list[tuple[str, dict[str, Any]]] = [(name, _body_for(name, spec)) for name in families]
     for extra in extra_bodies or []:
         planned.append((str(extra.get("family") or "seeded"), extra))
+    proposer = proposer.model_copy(update={"max_calls": max(proposer.max_calls, len(planned) + 4)})
 
     for family, body in planned:
         text = f"{family} {body.get('summary', '')} {body.get('actions', '')}"

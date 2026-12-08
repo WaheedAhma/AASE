@@ -1,8 +1,15 @@
-"""Society formation + parallel exploration. Role-scoped packs only — no shared chat."""
+"""Society formation + parallel exploration.
+
+Role-scoped evidence packs only — agents never share one dump of every source.
+After openings, every agent speaks once in a sequential meeting.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -11,13 +18,24 @@ from sqlalchemy.orm import Session
 from app.models import AgentEvent, AgentSpecRow, Run
 from app.schemas.contracts import AgentSpec, ContextPack, ProblemSpec
 from app.services.events import emit
+from app.services.observability.communications import persist_bus_messages
+from app.services.observability.execution import persist_execution_events
+from app.services.observability.live import AGENT_COMPLETED, AGENT_FAILED, AGENT_STARTED, broadcast_agent_event
 from app.services.retrieval import retrieve_context_pack
+from app.services.society.conversation import run_agent_conversation
+from app.services.society.persistent_memory import (
+    persist_exploration_memories,
+    persist_retrieval_event,
+    retrieve_bounded_context,
+)
 from app.services.society.factory import build_society
 from app.services.society.judges import anonymize_candidates, validate_judge_diversity
 from app.services.society.limits import AgentLimiter, DuplicateCircuitOpen, RateLimitExceeded
 from app.services.society.memory import MemoryStore, MemoryViolation
 from app.services.society.messaging import MessageBus, stamp_message
 from app.services.society.presets import FULL_ROSTER_IDS
+
+log = logging.getLogger("aase.society.runtime")
 
 NO_DEFECT = "no defect found under tests schema-validation/evidence-ids/budget-arithmetic"
 
@@ -124,7 +142,9 @@ async def _run_one(
     bus: MessageBus,
     memory: MemoryStore,
     limiter: AgentLimiter,
-    run_id: str,
+    run: Run,
+    db: Session,
+    memory_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     limiter.before_call(spec)
     findings = _findings(spec, pack)
@@ -142,6 +162,16 @@ async def _run_one(
         "context_pack_role": pack.role,
         "recipient_agent_id": pack.recipient_agent_id,
         "shared_chat": None,
+        "memory_context": {
+            "source": (memory_context or {}).get("source") or "persistent_memory",
+            "count": int((memory_context or {}).get("count") or 0),
+            "memory_ids": [
+                str(item.get("id"))
+                for item in (memory_context or {}).get("memories") or []
+                if item.get("id")
+            ],
+            "formatted": str((memory_context or {}).get("formatted") or ""),
+        },
         **critic,
     }
     text = recommendation + str(findings)
@@ -150,7 +180,7 @@ async def _run_one(
     if spec.role == "judge":
         msg_type = "vote"
     message = stamp_message(
-        run_id=run_id,
+        run_id=run.id,
         sender_agent_id=spec.id,
         receiver="orchestrator",
         message_type=msg_type,
@@ -159,6 +189,21 @@ async def _run_one(
     )
     bus.publish(message)
     memory.write(spec, message)
+    try:
+        broadcast_agent_event(
+            db,
+            run,
+            "communication",
+            agent_id=spec.id,
+            role=spec.role,
+            persist=False,
+            extra={
+                "receiver": "orchestrator",
+                "message_type": msg_type,
+            },
+        )
+    except Exception:
+        log.exception("communication sse failed agent_id=%s run_id=%s", spec.id, run.id)
     return body
 
 
@@ -168,17 +213,134 @@ async def explore_concurrent(
     agents: list[AgentSpec],
 ) -> list[dict[str, Any]]:
     packs = {spec.id: pack_for_agent(db, run, spec) for spec in agents}
+    memory_by_agent: dict[str, dict[str, Any]] = {}
+    for spec in agents:
+        try:
+            context = retrieve_bounded_context(db, run, spec)
+            memory_by_agent[spec.id] = context
+            persist_retrieval_event(db, run, spec, context, stage="explore")
+        except Exception:
+            log.exception("memory retrieval failed agent_id=%s run_id=%s", spec.id, run.id)
+            memory_by_agent[spec.id] = {
+                "source": "persistent_memory",
+                "count": 0,
+                "memories": [],
+                "formatted": "",
+            }
     bus = MessageBus()
     memory = MemoryStore()
     limiter = AgentLimiter()
 
+    timed: list[tuple[str, dict[str, Any]]] = []
+
     async def guarded(spec: AgentSpec) -> dict[str, Any]:
+        started = datetime.now(UTC)
+        clock = time.perf_counter()
+        status = "unknown"
+        error: str | None = None
         try:
-            return await _run_one(spec, packs[spec.id], bus, memory, limiter, run.id)
+            try:
+                broadcast_agent_event(
+                    db,
+                    run,
+                    AGENT_STARTED,
+                    agent_id=spec.id,
+                    role=spec.role,
+                    extra={"agent_stage": "explore"},
+                )
+            except Exception:
+                log.exception("agent_started sse failed agent_id=%s run_id=%s", spec.id, run.id)
+            result = await _run_one(
+                spec,
+                packs[spec.id],
+                bus,
+                memory,
+                limiter,
+                run,
+                db,
+                memory_by_agent.get(spec.id),
+            )
+            if "error" in result:
+                status = "failed"
+                error = str(result.get("error") or "error")
+                try:
+                    broadcast_agent_event(
+                        db,
+                        run,
+                        AGENT_FAILED,
+                        agent_id=spec.id,
+                        role=spec.role,
+                        extra={"agent_stage": "explore", "error": error[:200]},
+                    )
+                except Exception:
+                    log.exception("agent_failed sse failed agent_id=%s run_id=%s", spec.id, run.id)
+            else:
+                status = "success"
+                try:
+                    broadcast_agent_event(
+                        db,
+                        run,
+                        AGENT_COMPLETED,
+                        agent_id=spec.id,
+                        role=spec.role,
+                        extra={"agent_stage": "explore"},
+                    )
+                except Exception:
+                    log.exception("agent_completed sse failed agent_id=%s run_id=%s", spec.id, run.id)
+            return result
         except (RateLimitExceeded, DuplicateCircuitOpen, MemoryViolation) as exc:
+            status = "failed"
+            error = type(exc).__name__
+            try:
+                broadcast_agent_event(
+                    db,
+                    run,
+                    AGENT_FAILED,
+                    agent_id=spec.id,
+                    role=spec.role,
+                    extra={"agent_stage": "explore", "error": type(exc).__name__},
+                )
+            except Exception:
+                log.exception("agent_failed sse failed agent_id=%s run_id=%s", spec.id, run.id)
             return {"agent_id": spec.id, "error": type(exc).__name__, "detail": str(exc)}
+        finally:
+            payload: dict[str, Any] = {
+                "kind": "exploration",
+                "started_at": started.isoformat(),
+                "completed_at": datetime.now(UTC).isoformat(),
+                "duration_ms": (time.perf_counter() - clock) * 1000,
+                "status": status,
+            }
+            if error:
+                payload["error"] = error
+            timed.append((spec.id, payload))
+            try:
+                broadcast_agent_event(
+                    db,
+                    run,
+                    "execution",
+                    agent_id=spec.id,
+                    role=spec.role,
+                    persist=False,
+                    extra={
+                        "agent_stage": "explore",
+                        "status": status,
+                        "duration_ms": payload["duration_ms"],
+                    },
+                )
+            except Exception:
+                log.exception("execution sse failed agent_id=%s run_id=%s", spec.id, run.id)
 
     outputs = await asyncio.gather(*(guarded(spec) for spec in agents))
+    try:
+        persist_bus_messages(db, run.id, bus.all())
+    except Exception:
+        log.exception("communication observability persist failed run_id=%s", run.id)
+    try:
+        persist_execution_events(db, run.id, timed)
+    except Exception:
+        log.exception("execution observability persist failed run_id=%s", run.id)
+    run_agent_conversation(db, run, agents, list(outputs), memory_by_agent)
     proposals = [
         {"id": row["agent_id"], "body": row.get("recommendation"), "findings": row.get("findings")}
         for row in outputs
@@ -195,15 +357,16 @@ async def explore_concurrent(
                 payload=pack.model_dump(mode="json"),
             )
         )
+    explore_events: list[AgentEvent] = []
     for row in outputs:
-        db.add(
-            AgentEvent(
-                run_id=run.id,
-                agent_id=str(row.get("agent_id")),
-                event_type="exploration",
-                payload=row,
-            )
+        event = AgentEvent(
+            run_id=run.id,
+            agent_id=str(row.get("agent_id")),
+            event_type="exploration",
+            payload=row,
         )
+        db.add(event)
+        explore_events.append(event)
     db.add(
         AgentEvent(
             run_id=run.id,
@@ -223,6 +386,11 @@ async def explore_concurrent(
         },
     )
     db.flush()
+    try:
+        spec_map = {spec.id: spec for spec in agents}
+        persist_exploration_memories(db, run, spec_map, explore_events)
+    except Exception:
+        log.exception("persistent memory write failed run_id=%s", run.id)
     return list(outputs)
 
 

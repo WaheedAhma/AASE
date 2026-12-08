@@ -5,23 +5,23 @@
 model_list:
   - model_name: aase-micro
     litellm_params:
-      model: openai/gpt-4o-mini
-      api_key: os.environ/OPENAI_API_KEY
+      model: dashscope/qwen-turbo
+      api_key: os.environ/DASHSCOPE_API_KEY
 
   - model_name: aase-standard
     litellm_params:
-      model: openai/gpt-4o
-      api_key: os.environ/OPENAI_API_KEY
+      model: dashscope/qwen-plus
+      api_key: os.environ/DASHSCOPE_API_KEY
 
   - model_name: aase-expert
     litellm_params:
-      model: openai/gpt-4o
-      api_key: os.environ/OPENAI_API_KEY
+      model: dashscope/qwen-max
+      api_key: os.environ/DASHSCOPE_API_KEY
 
   - model_name: aase-judge-family-b
     litellm_params:
-      model: anthropic/claude-3-5-sonnet-latest
-      api_key: os.environ/ANTHROPIC_API_KEY
+      model: dashscope/qwen-turbo
+      api_key: os.environ/DASHSCOPE_API_KEY
 
 litellm_settings:
   drop_params: true
